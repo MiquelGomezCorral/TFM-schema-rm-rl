@@ -137,7 +137,12 @@ class RewardSwitches:
 
 
 def build_reward_machine(
-    dfas: Sequence[dict], soft: Sequence[bool], switches: RewardSwitches | None = None
+    dfas: Sequence[dict],
+    soft: Sequence[bool],
+    switches: RewardSwitches | None = None,
+    *,
+    merge_start_per_clause: bool = False,
+    merge_start_late: bool = True,
 ) -> RewardLayerResult:
     """Compile the clause DFAs into one Reward Machine with hard pruning and rewards.
 
@@ -152,6 +157,9 @@ def build_reward_machine(
     a truncated step that did not terminate, and nothing on a termination. The other
     ``switches`` default to the ``Configuration`` class defaults. With ``minimize_machine`` the
     priced states that no step sequence can tell apart are merged into one.
+    Experiment switches (branch ``exp/start-merge-early``): ``merge_start_per_clause`` merges each
+    clause DFA's "no step yet" start into its idle twin before anything else (``_merge_clause_start``);
+    ``merge_start_late`` (on) runs ``_drop_pre_step_start`` on the product.
     Raises ``ValueError`` on a non-total DFA, conflicting clauses, a positive reward cycle, or
     a ``hard_ceiling`` that prices repeating soft breaks or a promise cost that charges a hard
     break without a ``step_limit``.
@@ -164,6 +172,8 @@ def build_reward_machine(
 
     for index, dfa in enumerate(dfas):
         _check_complete(index, dfa)
+    if merge_start_per_clause:
+        dfas = [_merge_clause_start(dfa) for dfa in dfas]
 
     hard_clauses = [index for index, is_soft in enumerate(soft) if not is_soft]
     soft_clauses = [index for index, is_soft in enumerate(soft) if is_soft]
@@ -172,7 +182,11 @@ def build_reward_machine(
     rearm = [switches.recurrent_soft_penalty and is_soft for is_soft in soft]
     product = _clause_product(dfas, rearm, switches.fold_soft_absence)
     edges, finals = _prune_by_hard_clauses(product, hard_clauses, hard_goal)
-    initial, edges = _drop_pre_step_start(edges, product, finals)
+    initial, edges = (
+        _drop_pre_step_start(edges, product, finals)
+        if merge_start_late
+        else (product.initial, edges)
+    )
     product = replace(product, initial=initial)  # the progress refund reads the real start
     priced, paying = _price_edges(edges, product, finals, soft_clauses, switches)
     if switches.minimize_machine:
@@ -557,6 +571,37 @@ def _redirect(edges: Iterable[_Edge], targets: set[str]) -> list[_Edge]:
 # ======================================================================================
 #                                      START STATE
 # ======================================================================================
+
+
+def _merge_clause_start(dfa: dict) -> dict:
+    """Return ``dfa`` without MONA's "no step yet" start when it is a twin of its idle successor.
+
+    The same test as ``_drop_pre_step_start`` on one clause: nothing re-enters the start and it
+    goes to the same state as its idle successor on every input. Then the successor becomes the
+    start, keeping its own acceptance; the old start goes with its own. The input is not changed.
+    """
+    start = dfa["initial_state"]
+    alphabet = sorted(dfa["alphabet"])
+    edges = _dfa_edges(dfa)
+    idle = _quiet_destination(edges, start, alphabet)
+    if idle == start or any(destination == start for _, _, destination in edges):
+        return dfa
+
+    for values in itertools.product((False, True), repeat=len(alphabet)):
+        valuation = dict(zip(alphabet, values, strict=True))
+        if _destination(edges, start, alphabet, valuation) != _destination(
+            edges, idle, alphabet, valuation
+        ):
+            return dfa
+
+    merged = dict(dfa)
+    merged["initial_state"] = idle
+    merged["states"] = dfa["states"] - {start}
+    merged["accepting_states"] = dfa["accepting_states"] - {start}
+    merged["transitions"] = {
+        key: destination for key, destination in dfa["transitions"].items() if key[0] != start
+    }
+    return merged
 
 
 def _drop_pre_step_start(
