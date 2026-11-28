@@ -173,6 +173,8 @@
 
 \newcommand{\runex}[1]{\textsc{#1}}  % running-example names (sequence, dropped key, careful key)
 \newcommand{\env}[1]{\textsf{\slshape #1}}  % environment names (DoorKey, UnlockPickup, KeyGift, the shop); change the style here
+% A prompt file of FARM: prints the file name and links it to its place in the repository of this thesis.
+\newcommand{\promptfile}[1]{\href{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl/blob/main/app/src/prompts/compiler-rm/#1}{\nolinkurl{#1}}}
 \colorlet{clauseInk}{orange!55!black}  % ink of template names in the text; the clause boxes of the diagrams are orange too
 \NewDocumentCommand{\tmpl}{m}{\textsf{\textcolor{clauseInk}{#1}}}  % a template name: \tmpl{Existence}; change the style here
 \NewDocumentCommand{\hard}{m}{\textsf{\textcolor{clauseInk}{hard #1}}}  % a template with its priority: \hard{Existence}
@@ -221,9 +223,9 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
 \chapter{Glossary}
 \begin{description}
     \item[ARM-FM] Automated Reward Machines via Foundation Models: the method in which a foundation model writes an RM as text from a task in plain language. In this thesis it is also the method that trains on the RMs of its rebuilt version.
-    \item[Clause] One template chosen by the generator, with the propositions it applies to, a priority, hard or soft, and one plain sentence that states its part of the task.
+    \item[Clause] One template chosen by the Generator, with the propositions it applies to, a priority, hard or soft, and one plain sentence that states its part of the task.
     \item[Compiler] Steps 2 and 3 of FARM. They build the RM from the chosen clauses with fixed tools and call no language model.
-    \item[Critic] The second language model, different from the generator. It accepts the result or rejects it with comments, and it never edits the RM.
+    \item[Critic] The second language model, different from the Generator. It accepts the result or rejects it with comments, and it never edits the RM.
     \item[DFA] Deterministic finite automaton: an automaton with a finite set of states that reads a trace one step at a time and accepts or rejects it.
     \item[Experiment] One of the two parts of the evaluation. The generation experiment builds RMs and checks them against their tasks, and the training experiment trains agents on them and judges what they learn (Chapter~\ref{chap:evaluation}).
     \item[Final state] A state of the RM in which every hard clause is satisfied. Reaching it ends the episode, and only a task with a hard goal has one.
@@ -249,11 +251,13 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
     \item[Scripted plan] A program of commands written in advance for a task: one solves the task, others each break a named rule, and an idle one only waits.
     \item[Scripted-plan check] Playing a task's scripted plans through a built RM, to read what each plan pays. No language model takes part.
     \item[Stage] One event still needed to finish the task. Every state of an RM that FARM builds owes a number of stages, and progress pays as that number falls.
+    \item[System prompt] The fixed instructions that a language model receives before its input. The Generator's system prompt explains the job, the clauses and the templates, and it is the same for every task and environment.
     \item[Task] In the evaluation, a task of the benchmark, stored with the answers accepted for it, its rewordings and its scripted plans. A task trained again under a second setting counts as a task of its own.
     \item[Task schema] The clauses of a task with the propositions left open. Tasks of one schema get RMs of one shape, with the names exchanged.
     \item[Temperature] The setting of a language model that controls how random its output is. At zero, the model takes its most likely output at every step.
-    \item[Template] One of the eight fixed patterns of IBM nl2ltl, taken from Declare, such as \tmpl{Existence}, \tmpl{Precedence} or \tmpl{Absence}. Each has a fixed LTLf formula in which only the propositions change.
+    \item[Template] One of the eight fixed patterns of IBM NL2LTL, taken from Declare, such as \tmpl{Existence}, \tmpl{Precedence} or \tmpl{Absence}. Each has a fixed LTLf formula in which only the propositions change.
     \item[Thinking level] How much a model reasons before it answers, from none to max. FARM uses max by default.
+    \item[User prompt] The input that a language model receives for one request. The Generator's user prompt carries the task and the description of its environment.
     \item[Well] The one rejecting state of an RM that FARM builds, which an RM may lack. Entering it ends the episode. An edge leads to it when a step breaks a hard clause or, in a task with a hard goal, leaves the task impossible to finish, and each such edge carries its own price.
 \end{description}
 
@@ -333,11 +337,11 @@ An RM is also a graph, a form that most people are not used to reading, and it b
 \label{sec:sota-armfm}
 ARM-FM (Automated Reward Machines via Foundation Models) is the work of Creus Castanyer et al.~\cite{creus2026armfm}, published at the International Conference on Learning Representations in 2026. It replaces the hand-built RM proposed by Toro Icarte et al.~\cite{toroicarte2018using} with one generated by a foundation model (FM) from a natural-language task description. The output is a Language-Aligned Reward Machine (LARM), made of three parts: an RM, the Python code of its labelling functions, and a natural-language description of each RM state. A text embedding of the description of the current state is given to the policy together with the environment observation, so that the policy knows which sub-goal is active. In this thesis \textbf{ARM-FM is the method and LARM its output}.
 
-The RM is produced by a generator model and reviewed by a critic model over several rounds of self-improvement. A human may optionally approve the result or give corrective feedback. The prompt given to the generator model asks it to write the RM as plain text in a fixed format. In turn, the critic prompt asks, among other checks, that regressions are penalised and that no unintentional loops exist, and the critic answers either \texttt{NO CHANGES NEEDED} or \texttt{CHANGES REQUIRED} \cite[pp.~26--27]{creus2026armfm}. The paper uses GPT-4o to generate all LARM components, except in one environment of its evaluation, where several open-source models are used \cite[p.~4]{creus2026armfm}.
+The RM is produced by a generator model and reviewed by a critic model over several rounds of self-improvement. A human may optionally approve the result or give corrective feedback. The prompt given to the Generator model asks it to write the RM as plain text in a fixed format. In turn, the Critic prompt asks, among other checks, that regressions are penalised and that no unintentional loops exist, and the Critic answers either \texttt{NO CHANGES NEEDED} or \texttt{CHANGES REQUIRED} \cite[pp.~26--27]{creus2026armfm}. The paper uses GPT-4o to generate all LARM components, except in one environment of its evaluation, where several open-source models are used \cite[p.~4]{creus2026armfm}.
 
 The evaluation covers four environments: MiniGrid (\env{DoorKey} and three harder tasks), Craftium (a Minecraft-based environment where the agent mines a diamond after gathering wood, stone and iron), Meta-World manipulation tasks, and XLand-MiniGrid. On \env{DoorKey} the agent trained with the LARM outperforms the baselines of the paper. On the three harder MiniGrid tasks, the agent trained with the LARM is the only one of the compared agents that solves all three. On Craftium it learns where an agent without the LARM makes no progress. In these three comparisons, the agent trained with the LARM does better than the agents it is compared with. On XLand-MiniGrid a single policy trains on ten tasks at once and solves unseen combinations of known tasks without fine-tuning.
 
-Listing~\ref{lst:armfm-doorkey} reproduces the \env{DoorKey} RM printed in the appendix of the paper, in the fixed text format that the generator writes.
+Listing~\ref{lst:armfm-doorkey} reproduces the \env{DoorKey} RM printed in the appendix of the paper, in the fixed text format that the Generator writes.
 
 \noindent\begin{minipage}{\linewidth}
 \begin{lstlisting}[style=rm,caption={The \env{DoorKey} RM printed by ARM-FM (page 30 of the paper).},label={lst:armfm-doorkey}]
@@ -387,7 +391,7 @@ For every LTLf formula, such as these two, there is a deterministic finite autom
 
 On this basis, Camacho et al.~\cite{camacho2019ltl} bring LTLf to RL. They show that RMs can express reward specifications written in LTL, LTLf and other formal languages, translate a specification into an RM and combine several specifications with a product construction.\footnote{The product of two graphs has one state for each pair of states, one from each graph, and follows both graphs at once. At each step, each graph moves along its own edge, and the product moves to the pair of their new states.}
 
-LTL formulas can also be built from a catalogue of fixed patterns. For instance, \texttt{Declare} is a language to specify business processes declaratively. It defines a catalogue of templates, such as \tmpl{Existence}, \tmpl{Response} or \tmpl{Precedence}, each with a meaning in LTL. Pesic and van der Aalst introduced it under the name ConDec \cite{pesic2006declarative}.
+LTL formulas can also be built from a catalogue of fixed patterns. For instance, Declare is a language to specify business processes declaratively. It defines a catalogue of templates, such as \tmpl{Existence}, \tmpl{Response} or \tmpl{Precedence}, each with a meaning in LTL. Pesic and van der Aalst introduced it under the name ConDec \cite{pesic2006declarative}.
 
 \subsection{Hard and soft constraints in planning}
 \label{sec:sota-preferences}
@@ -411,7 +415,7 @@ In ARM-FM a language model writes the whole RM with just a few guides, and two t
 
 Free reward values are a risk, because an agent learns to collect as much reward as it can, whether or not that is what the task asks for. If the rewards around a cycle of the RM add up to more than zero, the agent can go round it again and again and earn reward on every lap without getting any closer to finishing the task. This is called reward farming, and such a cycle is a rewarding loop. ARM-FM's own guarantee, say that an agent which maximises the reward of the RM also solves the original task, but this holds only if the RM has no rewarding loop that allows farming \cite[p.~21]{creus2026armfm}. 
 
-Nothing in ARM-FM enforces this condition. The paper describes no automatic check of it and leaves it to the critic, whose prompt asks the model to look for unintentional loops \cite[p.~27]{creus2026armfm}. The critic is itself a language model, and language models can state things that are false \cite{huang2025survey}, so its approval is \textbf{not a robust check}. The condition does fail in the paper itself. The paper states that its RMs have no rewarding loop \cite[p.~21]{creus2026armfm}, yet the Meta-World RM it prints has a cycle of three transitions that leaves $+0.20$ on every lap \cite[p.~32]{creus2026armfm}.
+Nothing in ARM-FM enforces this condition. The paper describes no automatic check of it and leaves it to the Critic, whose prompt asks the model to look for unintentional loops \cite[p.~27]{creus2026armfm}. The Critic is itself a language model, and language models can state things that are false \cite{huang2025survey}, so its approval is \textbf{not a robust check}. The condition does fail in the paper itself. The paper states that its RMs have no rewarding loop \cite[p.~21]{creus2026armfm}, yet the Meta-World RM it prints has a cycle of three transitions that leaves $+0.20$ on every lap \cite[p.~32]{creus2026armfm}.
 
 \subsection{Verification by a human or another model}
 ARM-FM states the limitation itself: human verification during RM generation is a trade-off that presupposes access to human verifiers. The authors add that such verifiers are not strictly required, although they can improve the output, and leave reducing this dependence by exploiting the automaton structure, for example through formal verification, as future work \cite[pp.~9--10]{creus2026armfm}. 
@@ -419,7 +423,7 @@ ARM-FM states the limitation itself: human verification during RM generation is 
 In practice, 3 of the 7 settings that the paper reports needed a human to correct or extend the RM \cite[p.~20]{creus2026armfm}. In two of them, the RM that the model generated was missing something the task needed. In one MiniGrid task it had no transition for the agent dropping the key after picking it up, and a human had to ask the model to add it. In another its rewards were too sparse, and a human had to advise the model to define intermediate rewards, such as one for crossing a door. In both, the model wrote the change only after a person had pointed out what was missing, which implies the need of an expert reviewing the process.
 
 \subsection{Reproducibility}
-The ARM-FM paper releases no code. Instead, its appendices print the generator and critic prompts, six RMs, the labelling functions of four MiniGrid tasks and the hyperparameters. A public repository of the first author \cite{armfm_code}, which the paper does not reference, adds prompts, generated RMs, labelling code and a training script for four MiniGrid tasks only. This material allows the method to be rebuilt but not its exact outputs, so the ARM-FM baseline of this thesis is a reconstruction whose results may differ from the original ones. The authors did not answer the contact attempts made for further material.
+The ARM-FM paper releases no code. Instead, its appendices print the Generator and Critic prompts, six RMs, the labelling functions of four MiniGrid tasks and the hyperparameters. A public repository of the first author \cite{armfm_code}, which the paper does not reference, adds prompts, generated RMs, labelling code and a training script for four MiniGrid tasks only. This material allows the method to be rebuilt but not its exact outputs, so the ARM-FM baseline of this thesis is a reconstruction whose results may differ from the original ones. The authors did not answer the contact attempts made for further material.
 
 \section{Conclusions and proposed approach}
 \label{sec:proposal}
@@ -481,16 +485,16 @@ This chapter describes the process by which FARM (A Formal Approach to Reward Ma
 
 \section{Global overview of the pipeline}
 \label{sec:overview}
-FARM is a \textbf{framework for generating Reward Machines from natural-language tasks}, which extends from the existing tools and methodologies. The framework consists of four main steps, which can be summarised as follows.
+FARM is a \textbf{framework for generating Reward Machines from natural-language tasks}, which builds on existing tools and methodologies. The framework consists of four main steps, which can be summarised as follows.
 
 \begin{itemize}
-    \item \textbf{Step 1: task interpretation and formalisation.} To start, the Generator, a large language model, reads, understands and decomposes the task into a set of what are called \textit{clauses}. Clauses are short statements that express a single aspect of the task that must be satisfied, each labeled as 'mandatory' or 'preferable'. Since the ones used by FARM follow a predefined structure, they are a closed set, easy to convert via mapping into a formal representation, in this case LTLf formulas.
-    \item \textbf{Step 2: automata build.} Each formula is translated into an automaton (DFA), using a formal second-order method based on automata decision procedures. The resulting automaton of each formula accepts exactly, those secuences of events (propositions) that satisfy it. Then, the states of the DFAs are marked depending on how 'closes' to satisfy the task they are (open, done or failed). Finally all the automata are combined into a single automaton using the intersection operation, resulting in a single automaton that accepts exactly those traces that satisfy all the formulas, and therefore all the clauses.
-    \item \textbf{Step 3: RM refinement.} At this point, the intersection automaton is not yet a reward machine. Thus, FARM applies a post-processing step where adds final states, simplifies parts of the resulting intersection, and assigns rewards on the transitions to ensure proper reward shaping aligned with the task.
-    \item \textbf{Step 4: the critic.} Given that the first step of this pipeline relies on an LLM, a second reviews that the final RM does match the original task demanded. If it doesn't, the RM is rejected and the critic provides feedback so the generator of the first step can try again. This critic gets to judge the clauses more that the final RM, as those are what the first model has chosen.
+    \item \textbf{Step 1: task interpretation and formalisation.} To start, the Generator, a large language model, reads, understands and decomposes the task into a set of what are called \textit{clauses}. These are tuples, composed of statements that express a single aspect of the task that must be satisfied and a label saying if it is ``mandatory'' or ``preferable''. Since the ones used by FARM follow a predefined structure, they are a closed set, easy to convert via mapping into a formal representation, in this case LTLf formulas.
+    \item \textbf{Step 2: automata build.} Each formula is translated into an automaton (DFA). The resulting automaton of each formula accepts exactly those sequences of events (propositions) that satisfy it. Then, the states of the DFAs are marked depending on how ``close'' to satisfying the task they are (pending, satisfied or violated). Finally, all the automata are combined into a single automaton using the intersection operation, resulting in a single automaton that accepts exactly those traces that satisfy all the formulas, and therefore all the clauses.
+    \item \textbf{Step 3: RM refinement.} At this point, the intersection automaton is not yet a reward machine. Thus, FARM applies a refinement step that adds final states, simplifies parts of the resulting intersection, and assigns rewards to the transitions to ensure proper reward shaping aligned with the task.
+    \item \textbf{Step 4: the Critic.} Given that the first step of this pipeline relies on an LLM, a second one checks that the final RM does match the original task. If it does not, the RM is rejected and the Critic provides feedback so the Generator of the first step can try again. This Critic gets to judge the clauses more than the final RM, as those are what the first model has chosen.
 \end{itemize}
 
-Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language model and read only the LTLf formulas, converting them into an RM. They form the deterministic part of the pipeline, therefore making the two language models of Steps 1 and 4 the only source of variability. 
+Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language model and read the LTLf formulas with their priorities, converting them into an RM. They form the deterministic part of the pipeline, therefore making the two language models of Steps 1 and 4 the only sources of variability. 
 
 
 % It does so in five steps: task interpretation and formalizaton (Step~1), that form is used to get its automata representation (Step~2), the automatas are combined into a single automaton i.e. the RM (Step~3), the post-process adjusts and verifies the RM (Step~4) and the critic gives a last review (Step~5). Figure~\ref{fig:pipeline} draws the pipeline.
@@ -527,7 +531,7 @@ Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language mode
     \node[farm group, fit=(mona)(pm)]    (g2) {};
     \node[farm group, fit=(hard)(rm)]    (g3) {};
 \end{scope}
-\node[farm title, above=0pt of g1.north, xshift=2.2mm] (t1) {IBM nl2ltl};
+\node[farm title, above=0pt of g1.north, xshift=2.2mm] (t1) {IBM NL2LTL};
 \node[farm title, above=0pt of g2.north, xshift=2.2mm] (t2) {Automata build};
 \node[farm title, above=0pt of g3.north, xshift=2.2mm] (t3) {RM refinement};
 % The number of each step, next to the title of its group
@@ -547,16 +551,16 @@ Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language mode
 \draw[farm flow] (pm.east)  -- (7.5,-5) -- (7.5,0) -- (hard.west);
 \draw[farm flow] (rm.south) |- (crit.east);
 \draw[farm flow] (crit) -- node[right] {Accepted} (out);
-\draw[farm flow, dashed] (crit.west) -- (-2.45,-6.85) node[pos=0.5, above] {Rejected: comments to the generator} |- (gen.west);
+\draw[farm flow, dashed] (crit.west) -- (-2.45,-6.85) node[pos=0.5, above] {Rejected: comments to the Generator} |- (gen.west);
 % Legend
-\node[farm llm, text width=1.9cm, minimum height=7mm] at (-1.3,-9.45) {Large Language model};
+\node[farm llm, text width=1.9cm, minimum height=7mm] at (-1.3,-9.45) {Large language model};
 \node[farm tool, text width=1.9cm, minimum height=7mm] at (1.2,-9.45) {Deterministic step};
 \node[farm text, text width=1.9cm, minimum height=7mm] at (3.7,-9.45) {Text};
 \node[farm items, text width=1.9cm, minimum height=7mm] at (6.2,-9.45) {Per-clause output};
 \node[farm rm, text width=1.9cm, minimum height=7mm] at (8.7,-9.45) {Intermediate automaton};
 \node[farm final, text width=1.9cm, minimum height=7mm] at (11.2,-9.45) {Final RM};
 \end{tikzpicture}
-\caption[The FARM pipeline]{The FARM pipeline. Rectangles are processes and slanted boxes are data. The colours give the kind of each box as in the legend and a stack stands for one item per clause}
+\caption[The FARM pipeline]{The FARM pipeline. Rectangles are processes and slanted boxes are data. The colours give the kind of each box as in the legend and a stack stands for one item per clause.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -594,25 +598,25 @@ Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language mode
 
 \subsection{Running examples}
 \label{sec:running-examples}
-To make the process easy to follow, three tasks in the RL \env{DoorKey} environment, run through the chapter as examples of what each step accomplishes. These are the tasks:
+To make the process easy to follow, three tasks in the RL \env{DoorKey} environment run through the chapter as examples of what each step accomplishes. These are the tasks:
 \begin{itemize}
     \item \runex{Sequence}: \textit{Pick up the key, then open the door, then reach the goal.}
     \item \runex{Dropped key}: \textit{Reach the goal, and if you drop the key, pick it up right away.}
     \item \runex{Careful key}: \textit{Reach the goal, ideally without ever losing the key.}
 \end{itemize}
 
-The environment provides four events (that can be call propositions more formally): \texttt{has\_key}, \texttt{door\_open}, \texttt{at\_goal} and \texttt{key\_lost}. 
+The environment provides four events (that can be called propositions more formally): \texttt{has\_key}, \texttt{door\_open}, \texttt{at\_goal} and \texttt{key\_lost}. 
 
 Now, we present all the steps in more detail, and each ends with the part of the examples it needs. Appendix~\ref{app:running} gives the three RMs in full.
 
 \section{Step 1 · Task interpretation and formalisation}
 \label{sec:step1}
-In the first step a language model, the \textbf{generator}, is responsible for converting the natural-language task into a form that can be easily processed into a formal representation (Figure~\ref{fig:step1}). To make it easier for the language model, and to be able to formalize its output, the following used: 
+In the first step a language model, the \textbf{Generator}, is responsible for converting the natural-language task into a form that can be easily processed into a formal representation (Figure~\ref{fig:step1}). To make it easier for the language model, and to be able to formalise its output, the following is used: 
 \begin{itemize}
-    \item The task is given together with extra context, a description of the environment which tells what the agent can do and what can happen on it. 
-    \item Then, to simplify the model's job, the task is asked to be split into \textbf{clauses}, each a short statement (template) chosen from a given list, that expresses a single aspect of the task, plus its priority (if it must hold or is only preferred by the users). 
+    \item The task is given together with extra context, a description of the environment which tells what the agent can do and what can happen in it. 
+    \item Then, to simplify the model's job, it is asked to split the task into \textbf{clauses}, each a short statement (template) chosen from a given list, that expresses a single aspect of the task, plus its priority (if it must hold or is only preferred by the users). 
 \end{itemize}
-Because the statements are chosen from a predefined list, they can be easily mapped into its formal representation.
+Because the statements are chosen from a predefined list, they can be easily mapped into their formal representation.
 
 % As is known in the literature, the more valuable context a model receives and the simpler its output is, the better it does its task. That is where the \textbf{clauses} and the \textbf{environment description} come into play.
 
@@ -644,9 +648,9 @@ Because the statements are chosen from a predefined list, they can be easily map
 \end{figure}
 
 \subsection{IBM NL2LTL}
-NL2LTL (\textbf{N}atural \textbf{L}anguage to \textbf{LTL}f) \cite{fuggitti2023nl2ltl} is a tool by IBM that already does almost this whole step on its own: it receives a sentence, a language model that we call the generator picks a template with the propositions that fill it, and then these get mapped to the LTLf formula. 
+NL2LTL (\textbf{N}atural \textbf{L}anguage to \textbf{LTL}f) \cite{fuggitti2023nl2ltl} is a tool by IBM that already does almost all of this step on its own: it receives a sentence, a language model that we call the Generator picks a template with the propositions that fill it, and then these get mapped to the LTLf formula. 
 
-Some of the elements presented in Figure~\ref{fig:step1} are already present in nl2ltl, but not all of them. For instance, the 'instructions of the Generator', the 'Environment description', 'Priority' and some 'Templates' are missing or incomplete. On the next subsections we explain what they are, and how FARM adds the missing ones to nl2ltl to achieve the aims of this thesis.
+Some of the elements presented in Figure~\ref{fig:step1} are already present in NL2LTL, but not all of them. For instance, the ``instructions of the Generator'', the ``Environment description'', ``Priority'' and some ``Templates'' are missing or incomplete. In the next subsections we explain what they are, and how FARM adds the missing ones to NL2LTL to achieve the aims of this thesis.
 
 % Now, the tool does not include all the elements that are presented at \ref{fig:step1}. It limits the inpup of the model to a single sentence, not giving the model any context about the environment or the task. It also does not separate what parts of the task that hold from those that are only preferred, and it does not give the model all the templates that the very same tool defines.
 
@@ -655,36 +659,36 @@ Some of the elements presented in Figure~\ref{fig:step1} are already present in 
 % The generator also needs new instructions. FARM replaces the prompt of nl2ltl, the text that tells the model what to do, with its own. The new one explains what the clauses are, what the environment is and how to mark each clause as mandatory (hard) or only preferred (soft). Appendix~\ref{app:generator-prompt} describes it.
 
 \subsection{Clauses} 
-The clause are the outputs of the generator, each a tuple made of three elements, \textbf{propositions}, a \textbf{template}, and a \textbf{priority}.
+The clauses are the outputs of the Generator, each a tuple made of three elements, \textbf{propositions}, a \textbf{template}, and a \textbf{priority}.
 
-\noindent To show a clause looks like, consider the following example of the \runex{careful key} task \textit{Reach the goal, ideally without ever losing the key}. The generator should write two tuples:
+\noindent To show what a clause looks like, consider the following example of the \runex{careful key} task \textit{Reach the goal, ideally without ever losing the key}. The Generator should write two tuples:
 
 \begin{itemize}
-    \item \textbf{Template}: \tmpl{Existence}($a$), \textbf{Propositions}: [at\_goal], \textbf{Priority}: Hard 
+    \item \textbf{Template}: \tmpl{Existence}($a$), \textbf{Propositions}: [\texttt{at\_goal}], \textbf{Priority}: Hard 
     $$\tmpl{Existence}(\texttt{at\_goal}) \quad \texttt{hard}$$
-    \item \textbf{Template}: \tmpl{Absence}($a$), \textbf{Propositions}: [key\_lost], \textbf{Priority}: Soft 
+    \item \textbf{Template}: \tmpl{Absence}($a$), \textbf{Propositions}: [\texttt{key\_lost}], \textbf{Priority}: Soft 
     $$\tmpl{Absence}(\texttt{key\_lost}) \quad \texttt{soft}$$
 \end{itemize}
 
-This would mean that \textit{at some point the event at\_goal must exists} and that \textit{if possible, the event key\_lost should not occur}. The first is mandatory, and the second is a desirable one because of the word ``ideally'', while the lack of any mattice on the first one keeps it hard.
+This would mean that \textit{at some point the event \texttt{at\_goal} must exist} and that \textit{if possible, the event \texttt{key\_lost} should not occur}. The first is mandatory, and the second is a desirable one because of the word ``ideally'', while the lack of any nuance on the first one keeps it hard.
 
 \subsubsection{Propositions}
-A proposition is how we call the events that happen in the environment. They represent a \textbf{high-level} view of the it, and give information of what is happening, going beyond the \textbf{low-level} actions the agent can take.
+Propositions are what we call the events that happen in the environment. They represent a \textbf{high-level} view of it, and give information about what is happening, going beyond the \textbf{low-level} actions the agent can take.
 
-For example, in the \env{DoorKey} environment, the agent can move in four directions, and interact with an element. Those are the low-level actions, while the propositions appear when something important happens. For instance, if the agent 'interacts' with the key, the proposition \texttt{has\_key} whould be emited, or if the agent moves and steps on the goal, the proposition \texttt{at\_goal} would be emitted
+For example, in the \env{DoorKey} environment, the agent can move in four directions, and interact with an element. Those are the low-level actions, while the propositions appear when something important happens. For instance, if the agent ``interacts'' with the key, the proposition \texttt{has\_key} would be emitted, or if the agent moves and steps on the goal, the proposition \texttt{at\_goal} would be emitted.
 
-\subsubsection{A priority}
-The priority is a label to define if that rule is mandatory (hard) or desirable (soft). While breaking a hard clause prevents the task from being completed, breaking a soft clause does not, though it results in a penalty. This it important because it allows the user to state a much broader task, without commiting to all of it. 
+\subsubsection{Priority}
+The priority is a label to define if what a clause states is mandatory (hard) or desirable (soft). While breaking a hard clause prevents the task from being completed, breaking a soft clause does not, though it results in a penalty. This is important because it allows the user to state a much broader task, without committing to all of it. 
 
-It improves expresability, by both showing a preference for certain situations, and define others where things happend but the agent can still recover without failing the whole task. 
+It improves expressiveness, by both showing a preference for certain situations, and defining others where things happen but the agent can still recover without failing the whole task. 
 
 
 
-\subsubsection{A template}
+\subsubsection{Templates}
 \label{sec:templates}
-The templates are the core of the clauses, and they could be defined as a fixed pattern with holes that in this case, the generator fills with the propositions of the task. They state how the propositions are related and one template can have one or more gaps for propositions.
+The templates are the core of the clauses, and they could be defined as a fixed pattern with holes that, in this case, the Generator fills with the propositions of the task. They state how the propositions are related and one template can have one or more gaps for propositions.
 
-These patterns are chosen from a list of eight predefined templates  taken from the \texttt{Declare} language (Section~\ref{sec:sota-ltl}). At Table~\ref{tab:templates} we show them all with is mapping to their formal (LTLf) representation. Its last column gives the kind of each, goal or rule, which the next subsection explains.
+These patterns are chosen from a list of eight predefined templates  taken from the Declare language (Section~\ref{sec:sota-ltl}). In Table~\ref{tab:templates} we show them all with their mapping to their formal (LTLf) representation. Its last column gives the kind of each, goal or rule, which the next subsection explains.
 
 \begin{table}[H]
 \centering
@@ -702,40 +706,40 @@ These patterns are chosen from a list of eight predefined templates  taken from 
 \tmpl{ChainResponse}$(a,b)$ & $\mathrm{G}\,(a \rightarrow \mathrm{X}\,b)$ & every $a$ is followed by $b$ at the next step & rule \\
 \tmpl{NotCoExistence}$(a,b)$ & $\mathrm{F}\,a \rightarrow \neg\,\mathrm{F}\,b$ & if $a$ ever happens, $b$ never does & rule \\ \bottomrule
 \end{tabularx}
-\caption{The eight Declare templates of IBM nl2ltl with their LTLf definition and kind.}
+\caption{The eight Declare templates of IBM NL2LTL with their LTLf definition and kind.}
 \label{tab:templates}
 \end{table}
 
-\keyidea{As its lack on the table shows, the priority never changes the formula. They remain the same for both kinds, and is the refinement of \ref{sec:step4} that makes the difference between hard and soft.}
+\keyidea{As its absence from the table shows, the priority never changes the formulas. They remain the same for both priority levels, and it is the refinement of Step~3 (Section~\ref{sec:refinement}) that makes the difference between hard and soft.}
 
 \paragraph{LTLf.} To give a small hint about how the formulas work, we briefly explain the meaning of each of the four operators they use (Section~\ref{sec:sota-ltl}): 
 \begin{itemize}
-    \item $\textbf{F}\,a\quad$ means that $a$ holds at some step from now on in the future, 
-    \item $\textbf{G}\,a\quad$ that $a$ holds at every step from now on, 
-    \item $\textbf{X}\,a\quad$ that $a$ holds at the very next step,  
-    \item $a\ \textbf{U}\ b\quad$ that $b$ holds at some step and $a$ holds at every step before it.
+    \item $\mathrm{F}\,a\quad$ means that $a$ holds at some step from now on in the future, 
+    \item $\mathrm{G}\,a\quad$ that $a$ holds at every step from now on, 
+    \item $\mathrm{X}\,a\quad$ that $a$ holds at the very next step,  
+    \item $a\ \mathrm{U}\ b\quad$ that $b$ holds at some step and $a$ holds at every step before it.
 \end{itemize}
 
 \tmpl{Response} and \tmpl{Precedence} are easy to confuse, and both allow the same step. \tmpl{Response}$(a,b)$ lets $b$ appear without $a$, but \textbf{after} an $a$ a $b$ must follow, at the same step or later. \tmpl{Precedence}$(a,b)$ lets $a$ appear without $b$, but a $b$ needs an $a$ \textbf{before} it or at the same step.
 
 
 \subsubsection{Goals and rules}
-As the priority, to improve the refinement (Step~\ref{sec:step4}) of the RM, a difference between the types of the template is introduced, \textbf{goal} and \textbf{rule}. 
+Like the priority, to improve the refinement (Step~3, Section~\ref{sec:refinement}) of the RM, a difference between the kinds of template is introduced, \textbf{goal} and \textbf{rule}. 
 
 \begin{itemize}
-    \item \textbf{Goal}: A template is a goal if it \textbf{asks for something to happen}
-    \item \textbf{Rule}: While a template is a rule if it \textbf{only limits what may happen}. 
+    \item \textbf{Goal}: A template is a goal if it \textbf{asks for something to happen}.
+    \item \textbf{Rule}: A template is a rule if it \textbf{only limits what may happen}. 
 \end{itemize}
-One test tells them apart. After a step in which \textbf{nothing happens}, that is, no proposition or event holds, a goal will cannot be satisfied, while a rule is.
+One test tells them apart. After a step in which \textbf{nothing happens}, that is, no proposition or event holds, a goal cannot be satisfied, while a rule is.
 
-For example, two templates \tmpl{Existence}, is a goals since by doing nothing, they cannot be satisfied, while other six templates can. They hold while nothing happens, so for example, if $b$ happens before $a$, \tmpl{Precedence}$(a,b)$ is broken, but if nothing happens, it still holds. While for \tmpl{Existence}$(a)$, if nothing happens, it will never be satisfied since it asks for $a$ to be true at least once.
+For example, the template \tmpl{Existence} is a goal since by doing nothing, it cannot be satisfied, while six other templates can. They hold while nothing happens, so for example, if $b$ happens before $a$, \tmpl{Precedence}$(a,b)$ is broken, but if nothing happens, it still holds. As for \tmpl{Existence}$(a)$, if nothing happens, it will never be satisfied since it asks for $a$ to be true at least once.
 
-\subsection{Generator instructions \& Environment description} 
-As we said, the generator is the langguage model responsible for reading the task and conrverting it into clauses. To do this, it must \textbf{understand} the task and \textbf{decompose} it on prime statements using the templates, while maintaining its meaning and the \textbf{temporal relations} between them.
+\subsection{Generator instructions and environment description} 
+As we said, the Generator is the language model responsible for reading the task and converting it into clauses. To do this, it must \textbf{understand} the task and \textbf{decompose} it into prime statements using the templates, while maintaining its meaning and the \textbf{temporal relations} between them.
 
-For the generator to do the job properly, it needs to know what it is going to recieve, what it has to output, and how to do it. Thus, the instructions (the system prompt [cite this on the glosary]) tell the model about the tasks, the environments, what a clause is, what the templates are, the propositions, how to mark each clause as hard or soft and examples of general tasks with their clauses. The instructions are written once and for all, and they are the \textbf{same for every task and environment}. [github link to the instructions markdown file] gives the full text of the instructions.
+For the Generator to do the job properly, it needs to know what it is going to receive, what it has to output, and how to do it. Thus, the instructions (the system prompt) tell the model about the tasks, the environments, what a clause is, what the templates are, the propositions, how to mark each clause as hard or soft and examples of general tasks with their clauses. The instructions are written once and for all, and they are the \textbf{same for every task and environment}. The repository of this thesis gives the full text of the instructions (\promptfile{reward-ltlf-creator.system.md}) and of the template catalogue they include (\promptfile{declare-templates.md}).
 
-When it knows what to do and with which elements, on each run the model needs \textbf{more context to understand properly the task}. To do so, we provide it (on the user prompt [cite this on the glosary]) with a Markdown description of the RL environment together with the tasks itself. The file is written \textbf{once for each environment}, in plain words and with no code, so any task can use it. At Appendix~\ref{app:env-description} a real one can be found, next to the which parts it is composed of. In essence they decribe what can happend, how, who or what provoques it and how it affects the agent.
+When it knows what to do and with which elements, on each run the model needs \textbf{more context to understand the task properly}. To do so, we provide it (in the user prompt, \promptfile{reward-ltlf-creator.user.md}) with a Markdown description of the RL environment together with the task itself. The file is written \textbf{once for each environment}, in plain words and with no code, so any task can use it. In Appendix~\ref{app:env-description} a real one can be found, next to the parts it is composed of. In essence they describe what can happen, how, who or what provokes it and how it affects the agent.
 
 % \subsection{Task schemas}
 % \label{sec:task-schemas}
@@ -762,7 +766,7 @@ When it knows what to do and with which elements, on each run the model needs \t
 
 \subsection{Running examples: from task to formulas}
 \label{sec:run-step1}
-Table~\ref{tab:running} gives the clauses that the generator chose for each running example, together with the LTLf formula that the template of each clause mapps to acording to IBM NL2LTL. 
+Table~\ref{tab:running} gives the clauses that the Generator chose for each running example, together with the LTLf formula that the template of each clause maps to according to IBM NL2LTL. 
 
 \begin{table}[H]
 \centering
@@ -786,11 +790,11 @@ Table~\ref{tab:running} gives the clauses that the generator chose for each runn
 \label{tab:running}
 \end{table}
 
-The \runex{sequence} becomes a \hard{Existence} for its last step and two \hard{Precedence} rules, one for each pair of consecutive steps, and, because the last \tmpl{Existence} is hard, the order makes the first two steps happen too. Next, for the \runex{dropped key} joins the goal with a \tmpl{ChainResponse} rule, the template for ``right away''. An last,  as showe before, in the \runex{careful key}, the word ``ideally'' makes the \tmpl{Absence} of a lost key soft, and its formula is the same as that of a \hard{Absence}.
+The \runex{sequence} becomes a \hard{Existence} for its last step and two \hard{Precedence} rules, one for each pair of consecutive steps, and, because that \tmpl{Existence} is hard, the order makes the first two steps happen too. Next, the \runex{dropped key} joins the goal with a \tmpl{ChainResponse} rule, the template for ``right away''. And last, as shown before, in the \runex{careful key}, the word ``ideally'' makes the \tmpl{Absence} of a lost key soft, and its formula is the same as that of a \hard{Absence}.
 
 
 \section{Step 2 · Automata build}
-The second step, the first of the compiler, builds the automata in three parts. Step~2.1 turns the LTLf formula of every clause into an automaton, and Step~2.2 marks on each automaton where its clause stands (Figure~\ref{fig:step2}). Step~2.3 then combines them into one (Section~\ref{sec:step3}).
+The second step, the first of the compiler, builds the automata in three parts. Step~2.1 turns the LTLf formula of every clause into an automaton, and Step~2.2 marks on each automaton where its clause stands (Figure~\ref{fig:step2}). Step~2.3 then combines them into one (Section~\ref{sec:intersection}).
 
 \begin{figure}[H]
 \centering
@@ -817,7 +821,7 @@ The second step, the first of the compiler, builds the automata in three parts. 
 \end{figure}
 
 \subsection{Step 2.1 · Formula translation}
-\label{sec:step2}
+\label{sec:translation}
 Step~2.1, the first part of the compiler, turns the LTLf formula of every clause into a deterministic finite automaton (DFA) that accepts exactly the traces satisfying it (Section~\ref{sec:sota-ltl}). FL-AT translates the formula for MONA, and MONA returns the automaton (Figure~\ref{fig:step2}).
 
 \subsubsection{FL-AT and MONA}
@@ -894,7 +898,7 @@ A double circle marks an accepting state, where the clause holds for the steps t
 \end{figure}
 
 \subsection{Step 2.2 · Progress marking}
-\label{sec:step22}
+\label{sec:marking}
 Before the intersection, FARM marks on each DFA where its clause stands (Figure~\ref{fig:step2}). It gives every state a label, and it changes the edges in the DFA of a soft rule so that every new break of the rule can be penalised. FL-AT then intersects these DFAs (Step~2.3).
 
 \subsubsection{State tagging}
@@ -911,8 +915,8 @@ This only applies to the four templates whose DFA has a violated state: \tmpl{Ab
 To accomplish this, FARM uses no table of template conversions. It computes reachability on the DFA, a deterministic process. This means that the affected templates are not hard-coded, and any new templates added by other developers would be processed automatically by the same algorithm.
 
 \section{Step 2.3 · Intersection of DFAs}
-\label{sec:step3}
-Still inside the compiler, Step~2.3 combines the automata of all clauses into one, their intersection (Figure~\ref{fig:step3}). FL-AT builds it as their synchronous product, the construction that Camacho et al.~\cite{camacho2019ltl} use for combined specifications. A state of the intersection holds one state of each clause DFA, and every step moves all of them at once. 
+\label{sec:intersection}
+Still inside the compiler, Step~2.3 combines the automata of all clauses into one, their intersection (Figure~\ref{fig:intersection}). FL-AT builds it as their synchronous product, the construction that Camacho et al.~\cite{camacho2019ltl} use for combined specifications. A state of the intersection holds one state of each clause DFA, and every step moves all of them at once. 
 
 \begin{figure}[H]
 \centering
@@ -924,7 +928,7 @@ Still inside the compiler, Step~2.3 combines the automata of all clauses into on
 \draw[farm flow] (flat) -- (pm);
 \end{tikzpicture}
 \caption[Step 2.3 of FARM]{Step 2.3. The DFAs of all clauses become one intersection automaton.}
-\label{fig:step3}
+\label{fig:intersection}
 \end{figure}
 
 \subsection{The intersection of the clause DFAs}
@@ -961,7 +965,7 @@ FL-AT also sets the rewards of the intersection and marks its final states, and 
 
 FL-AT pays each edge one unit for every clause whose DFA accepts after the step. This rewards the agent before the task is done, a simple form of shaping, but it falls short in four ways.
 \begin{enumerate}
-    \item \textbf{It pays for staying, not for progress.} A clause pays on every step it spends accepting, not once when it is met, so a loop through an accepting state keeps paying, and a rule that holds from the start pays the agent for doing nothing. Such a reward is not potential-based shaping, so it can change which behaviour is best \cite{ng1999policy}. The agent may earn more by staying than by finishing. FARM pays for the change in the stages still owed, where a stage is one event still needed (Section~\ref{sec:reward-assignment}), so every loop adds up to zero, and its loop check refuses any RM with a rewarding loop (Section~\ref{sec:step4}).
+    \item \textbf{It pays for staying, not for progress.} A clause pays on every step it spends accepting, not once when it is met, so a loop through an accepting state keeps paying, and a rule that holds from the start pays the agent for doing nothing. Such a reward is not potential-based shaping, so it can change which behaviour is best \cite{ng1999policy}. The agent may earn more by staying than by finishing. FARM pays for the change in the stages still owed, where a stage is one event still needed (Section~\ref{sec:reward-assignment}), so every loop adds up to zero, and its loop check refuses any RM with a rewarding loop (Section~\ref{sec:refinement}).
     \item \textbf{Progress that completes no clause pays nothing.} A clause pays only once its DFA accepts. In the \runex{sequence} example, taking the key pays the same as a step in which nothing happens, because the \tmpl{Precedence} of key and door accepts both before and after it. FARM pays $+1$ for each stage a step closes.
     \item \textbf{A break has no price of its own.} Each clause is worth one unit, whatever it states. A broken clause just stops paying, one unit less on that step and on every later one, so the cost of a break depends on the steps left, not on what was broken, and an early break costs more than a late one. Nothing ends the episode either, so after a break the agent still collects the units of the other clauses. FARM gives each break a price of its own, paid at the step it happens, and ends the episode when the task can no longer be completed (Step~3).
     \item \textbf{The final states follow from the rewards.} FL-AT marks as final the destinations of the edges with the largest reward. A broken preference then stops the task from finishing, and in a task made only of rules every clause already accepts after a step in which nothing happens, so that step would finish the task. FARM sets the final states itself (Section~\ref{sec:final-well}).
@@ -982,7 +986,7 @@ FARM keeps the states and edges of the intersection, sets the final states from 
 
 
 \subsection{Running examples: from DFAs to the intersection}
-\label{sec:run-step3}
+\label{sec:run-intersection}
 The \runex{careful-key} intersection result is the one of Table~\ref{tab:run-product} and Figure~\ref{fig:run-product3}. The \runex{dropped-key} intersection has seven states and is drawn in Appendix~\ref{app:running} (Figure~\ref{fig:run-product2}). The \runex{sequence} intersection has ten states, out of the $2 \times 4 \times 4 = 32$ combinations of states its three automata could form, and Figure~\ref{fig:run-product1} draws it in simplified form. Its two \tmpl{Precedence} clauses share \texttt{door\_open}, so pairings that need \texttt{door\_open} and $\neg\,\texttt{door\_open}$ at once give no edge. Five of the ten states break an order. Step~3 sends every edge into them to the well and makes p1 the start in place of p0 (Section~\ref{sec:start-merge}), which leaves the five states of Listing~\ref{lst:farm-example1}.
 
 \begin{figure}[H]
@@ -995,8 +999,8 @@ The \runex{careful-key} intersection result is the one of Table~\ref{tab:run-pro
 \end{figure}
 
 \section{Step 3 · RM refinement}
-\label{sec:step4}
-The third step, the last of the compiler, is FARM's own and turns the intersection into the RM (Figure~\ref{fig:step4}). It sets the final states, the well and the reward of every edge. Hard clauses decide which states are final and which edges go to the well; soft clauses only change what the RM pays.
+\label{sec:refinement}
+The third step, the last of the compiler, is FARM's own and turns the intersection into the RM (Figure~\ref{fig:refinement}). It sets the final states, the well and the reward of every edge. Hard clauses decide which states are final and which edges go to the well; soft clauses only change what the RM pays.
 
 \begin{figure}[H]
 \centering
@@ -1017,8 +1021,8 @@ The third step, the last of the compiler, is FARM's own and turns the intersecti
 \end{scope}
 \node[farm number] at (g3.north west) {3};
 \end{tikzpicture}
-\caption[Step 3 of FARM]{Step 3. The RM generation turns the intersection automaton into the RM.}
-\label{fig:step4}
+\caption[Step 3 of FARM]{Step 3. The RM refinement turns the intersection automaton into the RM.}
+\label{fig:refinement}
 \end{figure}
 
 \subsection{Outcome marking}
@@ -1031,7 +1035,7 @@ FARM drops the final states that FL-AT marks on the intersection (Section~\ref{s
 
 A \textbf{final state} is a state in which every hard clause is satisfied, and only a task with a hard goal has one. The edges out of a final state are dropped, so reaching it ends the episode, and the saved RM merges all final states into one.
 
-\paragraph{Soft clauses} They never affect the final condition. A preference broken on the way still lets the task finish, at a cost. In the \runex{careful key} the goal is the only hard clause, so the goal is final with or without the key (Section~\ref{sec:run-step4}). By contrast, a hard clause that is only pending, such as a \tmpl{Response} still waiting for its answer, blocks finishing but does not end the episode.
+\paragraph{Soft clauses} They never affect the final condition. A preference broken on the way still lets the task finish, at a cost. In the \runex{careful key} the goal is the only hard clause, so the goal is final with or without the key (Section~\ref{sec:run-refinement}). By contrast, a hard clause that is only pending, such as a \tmpl{Response} still waiting for its answer, blocks finishing but does not end the episode.
 
 \paragraph{Unreachable states} States that the start cannot reach are pruned. In a task with a hard goal, if no reachable edge enters a final state, the clauses conflict and the build fails. A rule-only task compiles with no final state.
 
@@ -1039,7 +1043,7 @@ A \textbf{final state} is a state in which every hard clause is satisfied, and o
 \label{sec:start-merge}
 Two merges remove states the RM does not need, one for \soft{Absence} clauses and one for the start state.
 
-\paragraph{Folding \soft{Absence}} A \soft{Absence} is re-armed (Section~\ref{sec:recurrent}) and \textbf{folded} as well. In the intersection, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a mark on the edge. The clause then adds no state to the RM, and its break is a loop that pays $-1$ (Section~\ref{sec:run-step4}). Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
+\paragraph{Folding \soft{Absence}} A \soft{Absence} is re-armed (Section~\ref{sec:recurrent}) and \textbf{folded} as well. In the intersection, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a mark on the edge. The clause then adds no state to the RM, and its break is a loop that pays $-1$ (Section~\ref{sec:run-refinement}). Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
 
 \paragraph{Merging the start state} MONA gives each rule a ``no step yet'' start (Section~\ref{sec:redundant}), and the intersection inherits it as a start that no edge re-enters. Its \textbf{idle successor} is the state it moves to on a step in which no proposition holds. The idle successor becomes the start, and the old start is dropped, when three conditions hold: no edge re-enters the start, the idle successor is neither the start, the well nor a final state, and both states move to the same state on every input. Otherwise the intersection is unchanged.
 
@@ -1159,7 +1163,7 @@ A hard rule is broken, apply take back & earlier + \loss{$-1$} more for each sta
 \end{table}
 
 \subsection{Running examples: from the intersection to the RM}
-\label{sec:run-step4}
+\label{sec:run-refinement}
 Figure~\ref{fig:ex3-rm} draws the \runex{careful-key} RM with every transition labelled \textit{propositions / reward}.
 
 The larger RMs of the thesis are drawn in a simplified form, in which transitions between two states that pay the same share one arrow, labelled with their reward and their number in brackets, and transitions with different rewards may also share one, labelled \textit{mixed}. In both forms, an arrow without a source marks the start and a double circle the final state. Implicit stays are not drawn. When no transition of a state matches, the RM stays in that state and pays 0.
@@ -1190,9 +1194,9 @@ The task, \textit{Reach the goal, ideally without ever losing the key}, has a \h
 
 The \runex{sequence} RM has five states and eleven transitions (Listing~\ref{lst:farm-example1}). Its states follow the order of the task, and every edge that breaks the order goes to the well. The \runex{dropped-key} RM has five states and ten transitions, and Appendix~\ref{sec:rewards-example} follows what it pays. Appendix~\ref{app:running} draws both.
 
-\section{Step 4 · The critic}
-\label{sec:step5}
-The fourth step reviews the generator's work before the RM leaves FARM. A second language model, the \textbf{critic}, reads the task, the clauses and the RM built from them, and accepts the result or rejects it with comments; on a rejection the generator tries again (Figure~\ref{fig:step5}). The critic never edits the RM.
+\section{Step 4 · The Critic}
+\label{sec:critic}
+The fourth step reviews the Generator's work before the RM leaves FARM. A second language model, the \textbf{Critic}, reads the task, the clauses and the RM built from them, and accepts the result or rejects it with comments; on a rejection the Generator tries again (Figure~\ref{fig:critic}). The Critic never edits the RM.
 
 \begin{figure}[H]
 \centering
@@ -1213,25 +1217,25 @@ The fourth step reviews the generator's work before the RM leaves FARM. A second
 \draw[farm flow] (crit.east) -- node[above, sloped] {Accepted} (ok.west);
 \draw[farm flow, dashed] (crit.east) -- node[below, sloped] {Rejected} (back.west);
 \end{tikzpicture}
-\caption[Step 4 of FARM]{Step 4. The critic accepts the RM or sends comments back to the generator.}
-\label{fig:step5}
+\caption[Step 4 of FARM]{Step 4. The Critic accepts the RM or sends comments back to the Generator.}
+\label{fig:critic}
 \end{figure}
 
-Like the generator's, the critic's prompt was tuned on that separate set of tasks, never on the tasks the evaluation scores (Appendix~\ref{app:res-prompts}).
+Like the Generator's, the Critic's prompt was tuned on that separate set of tasks, never on the tasks the evaluation scores (Appendix~\ref{app:res-prompts}). The repository of this thesis gives its system prompt (\promptfile{reward-machine-critic.system.md}) and its user prompt (\promptfile{reward-machine-critic.user.md}).
 
-\subsection{What the critic reads and checks}
+\subsection{What the Critic reads and checks}
 Only the choice of clauses varies from run to run, because the compiler turns the same clauses into the same RM every time. One review at the end therefore covers the whole pipeline, and it looks at the clauses.
 
-\keyidea{The critic judges whether the clauses say what the task says (if they are the right selection). It reads the RM only to see what the clauses mean in practice, and does not judge its shape or its rewards, which follow from the clauses.}
-\noindent The critic reads six inputs:
+\keyidea{The Critic judges whether the clauses say what the task says (if they are the right selection). It reads the RM only to see what the clauses mean in practice, and does not judge its shape or its rewards, which follow from the clauses.}
+\noindent The Critic reads six inputs:
 \begin{itemize}
-    \item The environment description and the task, the same two that the generator read;
+    \item The environment description and the task, the same two that the Generator read;
     \item The clauses and the RM compiled from them, which shows what the clauses do in practice. An empty set of final states, for instance, shows that a hard goal is missing;
     \item The \textbf{compiler clues}, which the compiler computes exactly from the clauses and the RM: each rule in plain words, the hard clauses that the others already imply, and the events that every way to finish includes;
     \item The \textbf{warnings}, which flag a task with no goal and a soft clause that changes no reward.
 \end{itemize}
 
-\noindent Measured on clause sets with a known defect, the compiler clues raise the share of defects that the critic flags at its first call from 30\% (74 of 246) to 56\% (23 of 41). Appendix~\ref{app:res-prompts} gives the measurement.
+\noindent Measured on clause sets with a known defect, the compiler clues raise the share of defects that the Critic flags at its first call from 30\% (74 of 246) to 56\% (23 of 41). Appendix~\ref{app:res-prompts} gives the measurement.
 
 \noindent A clause passes when it:
 \begin{itemize}
@@ -1241,10 +1245,10 @@ Only the choice of clauses varies from run to run, because the compiler turns th
     \item Uses the declared propositions.
 \end{itemize}
 
-\noindent The critic also rejects a clause whose event can never occur in the environment and a \hard{Existence} that the other clauses already imply. It does not judge the topology of the RM, its number of states or the size of its rewards, and it treats the warnings, such as a task with no goal, as valid output. Its verdict is either \texttt{NO CHANGES NEEDED} or a list of changes that starts with \texttt{CHANGES REQUIRED}.
+\noindent The Critic also rejects a clause whose event can never occur in the environment and a \hard{Existence} that the other clauses already imply. It does not judge the topology of the RM, its number of states or the size of its rewards, and it treats the warnings, such as a task with no goal, as valid output. Its verdict is either \texttt{NO CHANGES NEEDED} or a list of changes that starts with \texttt{CHANGES REQUIRED}.
 
 \subsection{Fixing mistakes}
-A rejection starts a new attempt. The generator's prompt then carries the history of the task's earlier attempts: for each, the clauses it proposed, the RM compiled from them when one was built, and why the attempt failed, the comments of the critic or the error of the compiler. The generator proposes new clauses, from which the compiler rebuilds the RM (Appendix~\ref{app:implementation}). The critic sees none of this history and judges every attempt afresh. One stored case shows such a repair.
+A rejection starts a new attempt. The Generator's prompt then carries the history of the task's earlier attempts: for each, the clauses it proposed, the RM compiled from them when one was built, and why the attempt failed, the comments of the Critic or the error of the compiler. The Generator proposes new clauses, from which the compiler rebuilds the RM (Appendix~\ref{app:implementation}). The Critic sees none of this history and judges every attempt afresh. One stored case shows such a repair.
 
 \textbf{Task.} \textit{Try to move the ball off the door before you take the key. Pick up the box in the other room.}
 
@@ -1258,31 +1262,31 @@ A rejection starts a new attempt. The generator's prompt then carries the histor
     \item \tmpl{Existence}(\texttt{blocker\_moved}), soft: $\mathrm{F}\,\texttt{blocker\_moved}$;
     \item \tmpl{Precedence}(\texttt{blocker\_moved}, \texttt{has\_door\_key}), soft:\[(\neg\texttt{has\_door\_key}\ \mathrm{U}\ \texttt{blocker\_moved}) \lor \mathrm{G}\,\neg\texttt{has\_door\_key}\]
 \end{itemize}
-The second answer adds the \soft{Existence} that the critic asked for.
+The second answer adds the \soft{Existence} that the Critic asked for.
 
 \subsection{Different LLMs for generation and critique and bias}
-A review helps only when it does not come from the model that wrote the clauses, to avoid any inherited model bias. Generator and critic are therefore configured separately, and the build refuses a critic that resolves to the same model as the generator. FARM's \textbf{default pair} is \texttt{deepseek-v4.1-flash} as generator and \texttt{glm-5.3-flash} as critic.
+A review helps only when it does not come from the model that wrote the clauses, to avoid any inherited model bias. Generator and Critic are therefore configured separately, and the build refuses a Critic that resolves to the same model as the Generator. FARM's \textbf{default pair} is \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic.
 
-\noindent To further this ``no-bias'', the critic also sees none of the earlier attempts.
+\noindent To further this ``no-bias'', the Critic also sees none of the earlier attempts.
 
 \subsection{Clauses and environment facts}
-The critic reads the environment description, but it judges the clauses against the task, not against the layout of one environment.
+The Critic reads the environment description, but it judges the clauses against the task, not against the layout of one environment.
 
 \keyidea{The RM matches what the task says, not what one environment happens to force.}
-\noindent The critic rejects a clause set that drops an order the task states, even when the environment already forces that order, and it never asks for an order the task does not state. As a result, an RM can hold edges that the environment never takes.
+\noindent The Critic rejects a clause set that drops an order the task states, even when the environment already forces that order, and it never asks for an order the task does not state. As a result, an RM can hold edges that the environment never takes.
 
 The \runex{sequence} RM (Listing~\ref{lst:farm-example1}) has edges out of u0 on an open door without the key and on the goal before the door, while in \env{DoorKey} only the key opens the locked door. These edges never fire, so \textbf{they pay nothing in training}. Chapter~\ref{chap:limitations} discusses what the compiler cannot know about the environment.
 
 \subsection{Things to keep in mind}
 Two points bound what this step can promise. Both models can be wrong, and how often depends on their thinking level.
 
-\paragraph{LLMs can hallucinate} As stated earlier, the critic and the generator are LLMs, thus they can hallucinate or make mistakes \cite{huang2025survey}. The compiler builds the RM exactly from the chosen clauses and adds nothing they do not state, so a wrong RM always comes from a wrong clause set. By this idea, if any mistake is made, both LLMs are at fault, thus, \textbf{the generator proposed something wrong and the critic missed it}.
+\paragraph{LLMs can hallucinate} As stated earlier, the Critic and the Generator are LLMs, thus they can hallucinate or make mistakes \cite{huang2025survey}. The compiler builds the RM exactly from the chosen clauses and adds nothing they do not state, so a wrong RM always comes from a wrong clause set. By this idea, if any mistake is made, both LLMs are at fault, thus, \textbf{the Generator proposed something wrong and the Critic missed it}.
 
 \paragraph{Thinking level of the models} Both models can think before they answer. Thinking levels go from none to low, medium, high or max. The default is max and Chapter~\ref{chap:results} shows how the share of correct RMs changes with the level. Now, that comes at a price, since thinking longer means more tokens and therefore more cost.
 
-\subsection{Running examples: the verdict of the critic}
-\label{sec:run-step5}
-The critic accepted the three RMs of Step~3 at the first attempt, each time with the verdict \texttt{NO CHANGES NEEDED}. The generator therefore did not try again, and the RMs of Step~3 are the final output of FARM.
+\subsection{Running examples: the verdict of the Critic}
+\label{sec:run-critic}
+The Critic accepted the three RMs of Step~3 at the first attempt, each time with the verdict \texttt{NO CHANGES NEEDED}. The Generator therefore did not try again, and the RMs of Step~3 are the final output of FARM.
 
 \section{The output format}
 \label{sec:output-format}
@@ -1363,15 +1367,15 @@ Two more rules decide how the RM meets training: when an episode ends, and which
 \chapter{Limitations}
 \label{chap:limitations}
 
-A limit, in this chapter, is something FARM does not do or does not guarantee today. FARM's compiler knows the task only through the clauses the generator chooses, while it does not know the environment at all. The generator and the critic know the environment only through its description.
+A limit, in this chapter, is something FARM does not do or does not guarantee today. FARM's compiler knows the task only through the clauses the Generator chooses, while it does not know the environment at all. The Generator and the Critic know the environment only through its description.
 
-Each limit below is given with a case, so that a person knows what to avoid when writing a task or describing an environment. The first two limits concern the RMs the compiler builds, the next four what a task can state and how the generator reads it, and the last one the tasks that RMs are not meant for.
+Each limit below is given with a case, so that a person knows what to avoid when writing a task or describing an environment. The first two limits concern the RMs the compiler builds, the next four what a task can state and how the Generator reads it, and the last one the tasks that RMs are not meant for.
 
 \section{States the environment rules out}
 \label{sec:lim-impossible}
-An RM can hold states that no run in its environment ever visits. The compiler prunes the states that no path from the start reaches (Section~\ref{sec:step4}), but it knows nothing of the environment, so it keeps the states and transitions that only the environment rules out.
+An RM can hold states that no run in its environment ever visits. The compiler prunes the states that no path from the start reaches (Section~\ref{sec:refinement}), but it knows nothing of the environment, so it keeps the states and transitions that only the environment rules out.
 
-This follows from a choice of the generator prompt. An order that the task states stays in the RM even when the environment already forces it, so the RM follows the instruction and not one layout of the environment (Section~\ref{sec:step1}). The \runex{sequence} RM of Listing~\ref{lst:farm-example1} shows the result. It has transitions out of u0 on an open door without the key and on the goal before the door, while in \env{DoorKey} only the key opens the locked door (Section~\ref{sec:step5}). Such a transition never fires, and a state that only such transitions enter is never visited. These states and transitions make the RM bigger and harder to read, but they \textbf{do not make training worse}.
+This follows from a choice of the Generator prompt. An order that the task states stays in the RM even when the environment already forces it, so the RM follows the instruction and not one layout of the environment (Section~\ref{sec:step1}). The \runex{sequence} RM of Listing~\ref{lst:farm-example1} shows the result. It has transitions out of u0 on an open door without the key and on the goal before the door, while in \env{DoorKey} only the key opens the locked door (Section~\ref{sec:critic}). Such a transition never fires, and a state that only such transitions enter is never visited. These states and transitions make the RM bigger and harder to read, but they \textbf{do not make training worse}.
 
 FARM does not cut them, because a cut needs facts about the environment that are certain. The constraints an environment description states rest on reading the code of the environment and on random episodes, which can show a constraint false but never prove it. A wrong cut would also fail silently: if the environment did take a cut transition, the RM would have no edge for it, so it would stay in its state and pay nothing.
 
@@ -1394,7 +1398,7 @@ This is intended, since a rule says what must not happen or how to answer an eve
 
 \section{Ambiguous wording}
 \label{sec:lim-ambiguous}
-Everyday language is ambiguous. A sentence can read two ways, and the generator may take either.
+Everyday language is ambiguous. A sentence can read two ways, and the Generator may take either.
 
 The task \textit{Try not to let zombies through both the top lane and the side lanes} can mean 
 \begin{itemize}
@@ -1402,10 +1406,10 @@ The task \textit{Try not to let zombies through both the top lane and the side l
     \item or ``neither one nor the other'', a \soft{Absence}(\texttt{top\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{top\_breach}$, and a \soft{Absence}(\texttt{side\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{side\_breach}$. 
 \end{itemize}
 
-\noindent FARM's generator takes the second reading, which is one of the clause sets that the benchmark accepts as an answer for this task.
+\noindent FARM's Generator takes the second reading, which is one of the clause sets that the benchmark accepts as an answer for this task.
 
-\keyidea{The compiler builds the reading the generator takes, so the wording decides the RM.}
-\noindent In the evaluation (Chapter~\ref{chap:evaluation}), the few clause sets that differed from the first of the answers the benchmark accepts for their task were, all but one, judged afterwards to be fair readings of their wording (Section~\ref{sec:res-built}). They are cases, not a measure of how often the generator errs. The guide to task wording in the repository of this thesis (\texttt{docs/LTLF\_TASK\_LANGUAGE.md}) lists the readings found and how to write each one.
+\keyidea{The compiler builds the reading the Generator takes, so the wording decides the RM.}
+\noindent In the evaluation (Chapter~\ref{chap:evaluation}), the few clause sets that differed from the first of the answers the benchmark accepts for their task were, all but one, judged afterwards to be fair readings of their wording (Section~\ref{sec:res-built}). They are cases, not a measure of how often the Generator errs. The guide to task wording in the repository of this thesis (\texttt{docs/LTLF\_TASK\_LANGUAGE.md}) lists the readings found and how to write each one.
 
 \section{Anomalies in the task}
 \label{sec:lim-anomalies}
@@ -1415,18 +1419,18 @@ FARM assumes three things about the task it receives. Everything the task speaks
 
 The list of propositions is not fixed by the environment. Any event that the labelling function can compute from the state of the environment can be added to the description.
 
-An anomaly is a task that breaks this assumption. It is a fault in the task itself, which no choice of clauses can fix. The generator's answer is a list of one to 25 clauses with no field for a refusal, so an anomaly is caught only when a later check rejects the answer, and when every attempt is rejected the task fails with no RM (Section~\ref{sec:step5} and Appendix~\ref{app:implementation}). Letting the generator refuse such a task is future work (Section~\ref{sec:fw-refusal}).
+An anomaly is a task that breaks this assumption. It is a fault in the task itself, which no choice of clauses can fix. The Generator's answer is a list of one to 25 clauses with no field for a refusal, so an anomaly is caught only when a later check rejects the answer, and when every attempt is rejected the task fails with no RM (Section~\ref{sec:critic} and Appendix~\ref{app:implementation}). Letting the Generator refuse such a task is future work (Section~\ref{sec:fw-refusal}).
 
 Each of the three kinds of anomaly is caught only in part:
 \begin{itemize}
-    \item \textbf{An event that cannot occur}: the critic rejects a clause whose event can never occur. It checks each event alone, so a task whose events cannot happen the way it asks still gets an RM.
-    \item \textbf{A fact the environment does not declare}: a clause that names an undeclared fact is rejected. The generator can instead use the nearest declared facts and drop part of the task.
+    \item \textbf{An event that cannot occur}: the Critic rejects a clause whose event can never occur. It checks each event alone, so a task whose events cannot happen the way it asks still gets an RM.
+    \item \textbf{A fact the environment does not declare}: a clause that names an undeclared fact is rejected. The Generator can instead use the nearest declared facts and drop part of the task.
     \item \textbf{Clauses that contradict each other}: the compiler rejects hard clauses that leave no way to reach a hard goal. A task without a hard goal is not checked, so its rules can contradict each other and it still builds. Soft clauses that conflict build too.
 \end{itemize}
 
 \section{Conditions the templates cannot state}
 \label{sec:lim-conditions}
-Some conditions cannot be written as clauses. A template argument is always one declared fact, never a negated condition or a combination of facts. All the clauses of a task also hold together, so the generator cannot join them with ``or'' or make one optional.
+Some conditions cannot be written as clauses. A template argument is always one declared fact, never a negated condition or a combination of facts. All the clauses of a task also hold together, so the Generator cannot join them with ``or'' or make one optional.
 
 For example, a condition such as \textit{serve no food while the siren rings} joins two facts, so it works only if the environment declares one event that carries both, \texttt{served\_\allowbreak while\_\allowbreak ringing}.
 
@@ -1434,7 +1438,7 @@ For example, a condition such as \textit{serve no food while the siren rings} jo
 \label{sec:lim-quantities}
 The limits above are things FARM does not do today. This last section is about tasks it is not meant to do, because they do not fit an RM at all. They are of three kinds:
 \begin{itemize}
-    \item \textbf{As much or as little as possible}: a clause is met or broken over a whole run, so it cannot ask for as many items as possible or for the shortest path. The templates that count stop at a fixed number and LTLf cannot express the unbounded counting. An RM that paid every time something happens would need a rewarding loop, which the loop check refuses (Section~\ref{sec:step4}). 
+    \item \textbf{As much or as little as possible}: a clause is met or broken over a whole run, so it cannot ask for as many items as possible or for the shortest path. The templates that count stop at a fixed number and LTLf cannot express the unbounded counting. An RM that paid every time something happens would need a rewarding loop, which the loop check refuses (Section~\ref{sec:refinement}). 
     
     A reward paid for each event (such as \texttt{kill\_zombie}) is simple to write in the environment instead if needed.
     \item \textbf{Behaviour no one can put into words}: something the user cannot define with words, such as a movement that looks natural, gives no clauses to write. It needs a reward learnt from human feedback \cite{christiano2017deep}.
@@ -1540,9 +1544,9 @@ This section first presents the two methods and how each builds its RMs. It then
 \subsection{The two methods}
 \label{sec:eval-arms} We compare the ARM-FM as the baseline to our FARM method. The ARM-FM method is a reconstruction, built from the appendices of its paper and, for the tasks in MiniGrid, the first author's public repository \cite{armfm_code}, without access to the official ARM-FM code. Parts that neither source documents are reconstructed. The rebuilt baseline may therefore differ from the original, and the results compare FARM with this reconstruction. 
 
-Between the two methods, only the way the RM is built changes (which is the goal of this work). In FARM, the generator chooses clauses and the compiler builds the RM from them (Chapter~\ref{chap:farm}). In ARM-FM, the generator writes the RM itself as text. The rest is shared. 
+Between the two methods, only the way the RM is built changes (which is the goal of this work). In FARM, the Generator chooses clauses and the compiler builds the RM from them (Chapter~\ref{chap:farm}). In ARM-FM, the Generator writes the RM itself as text. The rest is shared. 
 
-Each method builds one RM for the text of every task and one for each of its rewordings. Then, a second phase writes the labelling function, and every RM state gets a plain-language description. Both methods use the default pair of models, \texttt{deepseek-v4.1-flash} as generator and \texttt{glm-5.3-flash} as critic. Others are tested on the thinking-level study (Section~\ref{sec:eval-built}).
+Each method builds one RM for the text of every task and one for each of its rewordings. Then, a second phase writes the labelling function, and every RM state gets a plain-language description. Both methods use the default pair of models, \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic. Others are tested on the thinking-level study (Section~\ref{sec:eval-built}).
 
 
 \subsection{What is measured}
@@ -1550,7 +1554,7 @@ Three things are measured on the RMs of both methods, and a fourth compares thei
 
 
 \subsubsection{Whether an RM is built}
-\label{sec:eval-built}The first measure is \textbf{how many RMs each method builds without human intervention}. For this to be accounted as such, the generated RM has to be right, and appropriate for that task. This is, pass its critic (see Section~\ref{sec:step5} for FARM's), its method's own checks (see Section~\ref{sec:checks} for FARM's) and run the plans check of that task (see next). If all holds, the generated RM is counted as built. Though is not yet said if that RM alone could make an agent learn the task.
+\label{sec:eval-built}The first measure is \textbf{how many RMs each method builds without human intervention}. For this to be accounted as such, the generated RM has to be right, and appropriate for that task. This is, pass its Critic (see Section~\ref{sec:critic} for FARM's), its method's own checks (see Section~\ref{sec:checks} for FARM's) and run the plans check of that task (see next). If all holds, the generated RM is counted as built. Though is not yet said if that RM alone could make an agent learn the task.
 
 \label{sec:eval-plan-check}\paragraph{Scripted-plan check} The \textbf{scripted-plan check} looks at what an RM pays rather than at what it states. It plays each scripted plan of the task through the RM, with the method's own labelling function reading every step. An RM passes when 
 \begin{itemize}
@@ -1573,10 +1577,10 @@ The third measure uses the rewordings and asks whether every wording of a task g
 \label{sec:eval-size}The last measure is size, the number of states and of transitions of an RM. The sizes of FARM's and ARM-FM's RMs are compared on the trained tasks where both methods built an RM, and each method's sizes are summarised by their median.
 
 \subsection{Two smaller studies}
-Two smaller studies look at the language models behind FARM with the goal of observing the performance of different models against our tasks. Both run only FARM's generation, with no ARM-FM and no training, on 46 texts chosen where the generator had made mistakes before. Each text runs three times in each setting, all timed, and as said before, a run is right when its final clauses match an accepted answer of the task.
+Two smaller studies look at the language models behind FARM with the goal of observing the performance of different models against our tasks. Both run only FARM's generation, with no ARM-FM and no training, on 46 texts chosen where the Generator had made mistakes before. Each text runs three times in each setting, all timed, and as said before, a run is right when its final clauses match an accepted answer of the task.
 
 \begin{itemize}
-    \item \textbf{thinking-level study} changes how much the models reason before they answer, from level none to max (Section~\ref{sec:step5}). It measures how the share of right RMs and the time per RM change with the level.
+    \item \textbf{thinking-level study} changes how much the models reason before they answer, from level none to max (Section~\ref{sec:critic}). It measures how the share of right RMs and the time per RM change with the level.
     \item \textbf{study of other language models} replaces the default pair with one model from another maker, such as Anthropic's, OpenAI's or an open-weight one. 
 \end{itemize}
 
@@ -1635,7 +1639,7 @@ Almost all experiments have been run on the same machine: a PC with an AMD Ryzen
 
 The private LLMs are accessed through their providers' APIs, and the open-weight ones either on the machine or at the cluster. 
 
-All the code, tasks and results can be found at the repository of this thesis [REFERENCIA a https://github.com/MiquelGomezCorral/TFM-schema-rm-rl]
+All the code, tasks and results can be found at the repository of this thesis (\url{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl}).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                   RESULTS                                   %
@@ -1670,16 +1674,16 @@ An agent can train with an RM only once the RM is built, so the first count is h
 
 Every RM that FARM builds is also right, so 265 of the 266 are right (99.6\%, 97.9\% to 99.9\%). Eight of them, on six template tasks, read an ambiguous sentence of their task in a second fair way, which was then added to the task's accepted answers. A model also reviewed every RM that FARM built against its task, and none is wrong in its rules (Appendix~\ref{app:eval-machines}). ARM-FM stores no clauses, so whether its RMs are right is not measured.
 
-The one RM that FARM does not build is that of \cardid{shop-boil~p2}, a rewording of the shop task \card{shop-boil}. When the pot boils over, it asks the agent to put its load down, turn the stove down and pick the load up again. The shop environment has no event for putting food down, so this step has no exact rule. The generator added a seventh clause for it, a \hard{Response}(\texttt{stove\_fixed}, \texttt{holding\_food}), which asks the agent to hold food again after every fix of the stove. The task also asks the agent to turn off the siren whenever it rings. With the seventh clause, the plan that ignores the siren pays no less than the solving plan. The scripted-plan check does not allow this for an RM with no final state (Appendix~\ref{app:eval-machines}), so it refuses the RM. The one miss is therefore a single extra rule, taken from a wording that the environment cannot state exactly, and the check stops it before any agent trains on it.
+The one RM that FARM does not build is that of \cardid{shop-boil~p2}, a rewording of the shop task \card{shop-boil}. When the pot boils over, it asks the agent to put its load down, turn the stove down and pick the load up again. The shop environment has no event for putting food down, so this step has no exact rule. The Generator added a seventh clause for it, a \hard{Response}(\texttt{stove\_fixed}, \texttt{holding\_food}), which asks the agent to hold food again after every fix of the stove. The task also asks the agent to turn off the siren whenever it rings. With the seventh clause, the plan that ignores the siren pays no less than the solving plan. The scripted-plan check does not allow this for an RM with no final state (Appendix~\ref{app:eval-machines}), so it refuses the RM. The one miss is therefore a single extra rule, taken from a wording that the environment cannot state exactly, and the check stops it before any agent trains on it.
 
-\paragraph{Rounds of generator and critic} Each build passes two phases, the RM and its labelling function. In each phase the critic accepts the generator's answer or sends it back (Section~\ref{sec:step5} for FARM's). A round is one answer of the generator, so a build takes at least two rounds, one per phase, and most RMs of both methods need no more. Of FARM's 265 built RMs, 262 pass both phases at the first round, and the other 3 need a second round after one rejection by the critic. Of ARM-FM's 152, 132 are built at the first round of each phase, 19 after a rejection by its critic and 1 after an invalid first answer. On average a built RM takes 2.01 rounds with FARM and 2.16 with ARM-FM (Appendix~\ref{app:res-counts}).
+\paragraph{Rounds of Generator and Critic} Each build passes two phases, the RM and its labelling function. In each phase the Critic accepts the Generator's answer or sends it back (Section~\ref{sec:critic} for FARM's). A round is one answer of the Generator, so a build takes at least two rounds, one per phase, and most RMs of both methods need no more. Of FARM's 265 built RMs, 262 pass both phases at the first round, and the other 3 need a second round after one rejection by the Critic. Of ARM-FM's 152, 132 are built at the first round of each phase, 19 after a rejection by its Critic and 1 after an invalid first answer. On average a built RM takes 2.01 rounds with FARM and 2.16 with ARM-FM (Appendix~\ref{app:res-counts}).
 
-For both methods, then, the two phases usually pass at their first round, and no RM is lost to the critic. Every RM left unbuilt passed both phases and failed later, at the scripted-plan check.
+For both methods, then, the two phases usually pass at their first round, and no RM is lost to the Critic. Every RM left unbuilt passed both phases and failed later, at the scripted-plan check.
 
 \subsection{Why ARM-FM's RMs are not built}
 \label{sec:res-armfm-machines}
 
-ARM-FM builds its RMs in another way. Its generator writes each RM as text, and no compiler builds it from clauses. This subsection shows why 114 of these RMs are not built, and why so many of them come from tasks with no goal.
+ARM-FM builds its RMs in another way. Its Generator writes each RM as text, and no compiler builds it from clauses. This subsection shows why 114 of these RMs are not built, and why so many of them come from tasks with no goal.
 
 All 114 pass both phases and then fail the scripted-plan check (Section~\ref{sec:eval-plan-check}). Table~\ref{tab:res-armfm-failures} sorts them by the first problem the check finds, and one problem stands out. In half of them the start state is final, so every episode ends before the agent acts. In the next three rows, breaking a soft rule costs nothing, breaking a hard rule still reaches a final state, or the solving plan ends in no final state. The last row holds one RM whose labelling function crashes.
 
@@ -1755,10 +1759,10 @@ Each task shows one point beyond the states and rewards of Figure~\ref{fig:res-e
 \begin{itemize}
     \item \textbf{\env{DoorKey}.} FARM's RM enters u1 once the key has been acquired, and a later drop of the key does not undo it. A broken order enters the well, u2, and never leaves it. From u1 that break costs \loss{$-11$}, because the key has already paid \gain{$+1$} (Section~\ref{sec:reward-assignment}, \emph{Taking progress back}). ARM-FM's RM has no state for a broken order.
     \item \textbf{Blocked box.} ARM-FM's RM pays each step of the level on the way to the box, although the task asks only for the box. FARM's RM pays only the box, and it penalises a lost key, as its soft rule asks.
-    \item \textbf{Box carry.} Both RMs follow the box as it falls and is picked up again, between u0 and u1. In FARM's RM that cycle pays 0. In ARM-FM's RM, however, each pick-up after a fall pays \gain{$+0.1$}, so the cycle pays every time the box falls. It is a rewarding loop, and FARM's compiler accepts no RM with one (Section~\ref{sec:step4}).
+    \item \textbf{Box carry.} Both RMs follow the box as it falls and is picked up again, between u0 and u1. In FARM's RM that cycle pays 0. In ARM-FM's RM, however, each pick-up after a fall pays \gain{$+0.1$}, so the cycle pays every time the box falls. It is a rewarding loop, and FARM's compiler accepts no RM with one (Section~\ref{sec:refinement}).
 \end{itemize}
 
-Blocked box shows what ARM-FM does on the \env{BlockedUnlockPickup} level. It writes the level's steps into its RM even when the task names only some of them. FARM's compiler, in contrast, adds nothing beyond the chosen clauses. The generator can still choose a requirement that the task does not spell out, and the task then accepts it as a fair reading (Section~\ref{sec:res-clauses}).
+Blocked box shows what ARM-FM does on the \env{BlockedUnlockPickup} level. It writes the level's steps into its RM even when the task names only some of them. FARM's compiler, in contrast, adds nothing beyond the chosen clauses. The Generator can still choose a requirement that the task does not spell out, and the task then accepts it as a fair reading (Section~\ref{sec:res-clauses}).
 
 Box carry shows a rewarding loop, and it is not the only one. Such a loop appears in 24 of ARM-FM's 152 built RMs and in none of FARM's 265, since FARM's compiler refuses it. Three of the 24 were trained, all on tasks with a falling box. Their loop pays only when the environment drops the box, at most twice per episode, and no agent collected more than these falls pay.
 
@@ -1809,7 +1813,7 @@ Fewer than two built & 0 of 52 & 23 of 52 \\ \bottomrule
 \label{tab:res-rewording}
 \end{table}
 
-Where FARM's RM does change, the wording leads the generator to another accepted answer, as on tasks that forbid doing both of two things or that set steps in order. A change of this kind needs a task that accepts more than one answer, and 15 tasks do. Each rewording ran once, so these changes rest on one run per wording.
+Where FARM's RM does change, the wording leads the Generator to another accepted answer, as on tasks that forbid doing both of two things or that set steps in order. A change of this kind needs a task that accepts more than one answer, and 15 tasks do. Each rewording ran once, so these changes rest on one run per wording.
 
 Chance is measured in the thinking-level study, where each text runs three times at each level. Eleven of its tasks accept more than one answer, and these show which answer each run takes. A set is the three runs of one such task at one level, and it counts when at least two of its runs are right. In 51 of the 52 sets that count, the right runs choose the same answer (98\%, 95\% Wilson interval 90\% to 100\%). From low to max, the thinking level does not change the choice either (Appendix~\ref{app:res-choice}).
 
@@ -1819,7 +1823,7 @@ Chance is measured in the thinking-level study, where each text runs three times
 \label{sec:res-thinking}
 \label{sec:res-models}
 
-The two smaller studies of Section~\ref{sec:eval-machines} compare the default pair at thinking level max, the setting of Section~\ref{sec:res-comparison}, with other thinking levels and other language models, over 138 runs per setting (46 texts, three runs each). The prompts were tuned with the default pair (Sections~\ref{sec:step1} and~\ref{sec:step5}), and every other model uses them unchanged and plays both roles, generator and critic. The build normally refuses a critic that is the same model as the generator (Section~\ref{sec:step5}), and the study of other models allows it so that one model is scored on the whole pipeline. \tbd{the 46 texts were also part of the prompt tuning: rerun on texts kept apart pending} The time of a run is the time to build one RM, covering the generator, the critic, the compiler and every further round after a rejection. Times compare only within one of three groups, the models called through a provider, those on the university's cluster and those on the PC used for this thesis. Figure~\ref{fig:res-thinking} therefore plots only the models called through a provider against their time. Figure~\ref{fig:res-open-models} orders the open-weight models, those of the cluster and of the PC, by the memory that their weights take, and Table~\ref{tab:res-llms} gives every model.
+The two smaller studies of Section~\ref{sec:eval-machines} compare the default pair at thinking level max, the setting of Section~\ref{sec:res-comparison}, with other thinking levels and other language models, over 138 runs per setting (46 texts, three runs each). The prompts were tuned with the default pair (Sections~\ref{sec:step1} and~\ref{sec:critic}), and every other model uses them unchanged and plays both roles, Generator and Critic. The build normally refuses a Critic that is the same model as the Generator (Section~\ref{sec:critic}), and the study of other models allows it so that one model is scored on the whole pipeline. \tbd{the 46 texts were also part of the prompt tuning: rerun on texts kept apart pending} The time of a run is the time to build one RM, covering the Generator, the Critic, the compiler and every further round after a rejection. Times compare only within one of three groups, the models called through a provider, those on the university's cluster and those on the PC used for this thesis. Figure~\ref{fig:res-thinking} therefore plots only the models called through a provider against their time. Figure~\ref{fig:res-open-models} orders the open-weight models, those of the cluster and of the PC, by the memory that their weights take, and Table~\ref{tab:res-llms} gives every model.
 
 \begin{figure}[!htb]
 \centering
@@ -2153,7 +2157,7 @@ On the shop tasks of the training experiment, no agent serves an order (Section~
 
 The RMs grow with the jobs. Each added rule that waits for an answer nearly doubles the RM, from 5 states on delivering to 33 on the full shop. The largest RM of the shop is that of \card{shop-boil}, which adds the pot and has 65 states and 10,662 transitions.
 
-\label{sec:res-curriculum}On a larger floor the agent needs more moves of its own between the serving steps that earn reward. A shop that grows within one run tests whether learning to serve on a small floor helps on a larger one. It grows from 3$\times$3 to 5$\times$5 and then to 7$\times$7. Only the environment changes from one stage to the next. The RM, the agent's policy and its count of steps carry on. A stage ends by a threshold, not by a schedule. Over its last 100 finished training episodes, the agent must serve 60\% of the orders that the solving scripted plan serves in that stage's environment. A stage with falling food also needs 90\% of the falls caught, and a stage with the siren 90\% of the sirens turned off. The experiments below that change the environment within one run follow this rule, with one exception given with Table~\ref{tab:res-shop-falls}. In all of them, the judge plays the last stage.
+\label{sec:res-curriculum}On a larger floor the agent needs more moves of its own between the serving steps that earn reward. A shop that grows within one run tests whether learning to serve on a small floor helps on a larger one. It grows from 3$\times$3 to 5$\times$5 and then to 7$\times$7. Only the environment changes from one stage to the next. The RM, the agent's policy and its count of steps carry on. A stage ends by a threshold, not by a schedule. Over its last 100 finished training episodes, the agent must serve 60\% of the orders that the solving scripted plan serves in that stage's environment. A stage with falling food also needs 90\% of the falls caught, and a stage with the siren 90\% of the sirens turned off. The experiments below that change the environment within one run follow this rule, with two exceptions given with Table~\ref{tab:res-shop-falls}. In all of them, the judge plays the last stage.
 
 The rest of this subsection trains each level in shops of four sizes, adds the events to the two lower levels, and ends with a curriculum of tasks and with an experiment on serving with one event.
 
@@ -2204,6 +2208,8 @@ With falling food, FARM learns both tasks only in the 3$\times$3 shop. There all
 
 Training with no RM learns both tasks in every fixed shop, with 6 of 6 runs passing at 3$\times$3 and 5$\times$5, 5 of 6 at 7$\times$7 (44\% to 97\%) and 5 of 6 at 8$\times$8. These results do not show why the falls stop FARM and not training with no RM.
 
+One more experiment therefore holds the falls back in the default 8$\times$8 shop until the agent serves 10 orders per episode on average over its last 100 training episodes, the same bar as in the grown shop. FARM trains 3 runs of 5M steps for each task, on the same RM as with the falls on from the start, and the judge plays with the falls on. Each task passes in 1 of its 3 runs, so neither is learned. In all, 2 of 6 runs pass (10\% to 70\%), against 0 of 6 with the falls on from the start (0\% to 39\%), and the two intervals overlap. The run that passes on delivering picks up all 829 falls of its judged episodes on the very next move, and the one on taking orders all 725. The other two runs on delivering never reach the bar and so never meet the falls, and the other two on taking orders meet them and then serve no order in any of their 100 judged episodes. Training with no RM was not run with the falls held back, and with the falls on from the start it learns both tasks in this shop (Table~\ref{tab:res-shop-falls}).
+
 Delivering was also trained with both the siren and the falls, in the three smaller shops, and neither method learns it there, with 0 of 9 runs passing for each (0\% to 30\%). At 3$\times$3, training with no RM serves 21.6 orders per judged episode on this task, as many as without the siren, and every one of its 300 judged episodes fails with the siren rule left unmet.
 
 \paragraph{A curriculum of tasks} The curriculum of tasks \cardid{shop-task-curriculum} trains one agent towards the full shop in stages. Its first stage is the cooking level in the 3$\times$3 shop, which both methods learn on its own (Table~\ref{tab:res-shop-grid}). The later stages add the falls, then the siren, then the 5$\times$5 shop and last the 7$\times$7 shop, by the rule above. FARM trains every stage under the RM of \card{shop-full}, whose rules on the events ask nothing when their event is off. The experiment asks whether serving first helps the agent with the events, and then with the larger shop.
@@ -2235,14 +2241,14 @@ Counted shop by shop, as in Table~\ref{tab:res-shop-grid}, FARM learns 8 of the 
 
 Training with no RM learns delivering with the siren in no shop. In 11 of its 12 runs the agent never turns the siren off in any judged episode. At 3$\times$3 its agents still deliver about 21 orders per episode, as many as FARM's, and the one agent that does turn the siren off leaves it ringing at the end of 68\% of its episodes. Its only reward is the shop's own (Section~\ref{sec:eval-training}), and this reward penalises a ring only once waiting clients have heard it for longer than three times the walk from the counter to the switch. For the agents that never turn the siren off and still deliver, this penalty adds up to between \loss{$-0.1$} and \loss{$-1.5$} per episode, against \gain{$+19$} to \gain{$+22$} for serving. The shop's reward thus asks for less than the task does, while in FARM's RM turning off every siren is a hard rule. Cooking with the siren at 5$\times$5 is the one task that only training with no RM learns, and its two runs that pass turn off nearly every ring.
 
-Without the events, then, each level of serving is learned in at least one shop, and FARM also learns cooking at 7$\times$7 when the shop grows. With one event that comes on only once the agent serves, FARM learns 8 of the 16 tasks and training with no RM 6. Delivering with the falls is then learned by both methods in every shop, and cooking with one event only in the 3$\times$3 and 5$\times$5 shops. With both the siren and the falls, neither method learns serving under the learned rule of Section~\ref{sec:eval-learned}, in any shop and also after the curriculum of tasks.
+Without the events, then, each level of serving is learned in at least one shop, and FARM also learns cooking at 7$\times$7 when the shop grows. With one event that comes on only once the agent serves, FARM learns 8 of the 16 tasks and training with no RM 6. Delivering with the falls is then learned by both methods in all four shops, and cooking with one event only in the 3$\times$3 and 5$\times$5 shops. With both the siren and the falls, neither method learns serving under the learned rule of Section~\ref{sec:eval-learned}, in any shop and also after the curriculum of tasks.
 
 \chapter{Conclusions}
 \label{chap:conclusions}
 
 The main objective of this thesis is a fully automated generation of RMs from tasks stated in plain language, on which agents learn the tasks. A further aim of the thesis is a curriculum for the shop. FARM addresses the main objective by changing one step of ARM-FM, the generation of the RM. A language model writes the task as clauses from a fixed catalogue of templates, each hard or soft, and fixed tools then compile the clauses into the RM and set the reward of each transition.
 
-\keyidea{The RM follows the chosen clauses by construction, but whether the clauses say what the person meant rests on the generator and its critic.}
+\keyidea{The RM follows the chosen clauses by construction, but whether the clauses say what the person meant rests on the Generator and its Critic.}
 
 \noindent The main objective is \textbf{met}. No RM was edited by hand, and FARM builds 265 of the 266 RMs asked for (99.6\%, Section~\ref{sec:res-built}). Agents also learn more tasks with these RMs than in the other two methods. Of the 60 tasks of the training experiment, they learn:
 \begin{itemize}
@@ -2258,7 +2264,7 @@ FARM's lead over ARM-FM comes mostly from tasks on which ARM-FM builds no RM. Of
 
 As for the RMs themselves, rewording a task seldom changes FARM's, and it changes ARM-FM's more often (Section~\ref{sec:res-clauses}). The rewordings were built and not trained, however, so this holds for the RMs and says nothing about learning.
 
-Two things can still go wrong. First, the generator can add a rule of its own. It did so on one rewording of a shop task, and the scripted-plan check refused the RM (Section~\ref{sec:res-farm-machines}). Second, where the wording is ambiguous, the reading the generator takes decides the RM (Chapter~\ref{chap:limitations}).
+Two things can still go wrong. First, the Generator can add a rule of its own. It did so on one rewording of a shop task, and the scripted-plan check refused the RM (Section~\ref{sec:res-farm-machines}). Second, where the wording is ambiguous, the reading the Generator takes decides the RM (Chapter~\ref{chap:limitations}).
 
 % PICK SHOP: framing to confirm with the author
 In the shop, however, no agent serves an order on the 11 shop tasks of the training experiment, whether it trains on FARM's RM, on the environment's reward or on both (Section~\ref{sec:res-shop}). ARM-FM trains none of these tasks, since none of its 24 shop RMs is built and 23 of them make the start state final (Section~\ref{sec:res-armfm-machines}).
@@ -2279,7 +2285,7 @@ Table~\ref{tab:conc-summary} gathers these points as the advantages and disadvan
 The RM follows the chosen clauses exactly and adds no step they do not state (Chapter~\ref{chap:farm}; Section~\ref{sec:res-machines}). & The model can still choose clauses that do not fit the task, and ambiguous wording decides the RM (Section~\ref{sec:res-clauses}; Chapter~\ref{chap:limitations}). \\ \midrule
 Rewording a task seldom changes its RM (Section~\ref{sec:res-clauses}). & The RMs are larger than ARM-FM's and grow with the number of clauses (Table~\ref{tab:res-size}; Chapter~\ref{chap:future-work}). \\ \midrule
 Hard rules and soft preferences sit in one RM, for tasks with or without a goal, and agents try to keep the soft rules (Sections~\ref{sec:res-learning} and~\ref{sec:res-react}). & On the level where a ball blocks the door (\env{BlockedUnlockPickup}), tasks that skip steps the level needs are not learned with FARM's RMs and are with ARM-FM's (Sections~\ref{sec:res-machines} and~\ref{sec:res-learning}). \\ \midrule
-No FARM RM has a rewarding loop (Section~\ref{sec:step4}). & Not every task is learned. In the shop no method learns serving with both the siren and the falls (Section~\ref{sec:res-shop}). \\ \midrule
+No FARM RM has a rewarding loop (Section~\ref{sec:refinement}). & Not every task is learned. In the shop no method learns serving with both the siren and the falls (Section~\ref{sec:res-shop}). \\ \midrule
 More tasks are learned than with ARM-FM's RMs or with no RM, including every step-by-step task (Section~\ref{sec:res-learning}). & A task that cannot be done is caught only in part (Section~\ref{sec:lim-anomalies}). \\ \bottomrule
 \end{tabularx}
 \caption[Advantages and disadvantages of FARM]{FARM's RMs follow the chosen clauses and have no rewarding loop, and agents learn more tasks with them. The RMs are larger, and some tasks stay unlearned. Each entry names the section that holds its evidence. The two columns are not paired row by row.}
@@ -2290,9 +2296,9 @@ More tasks are learned than with ARM-FM's RMs or with no RM, including every ste
 \label{sec:scope}
 The conclusions above hold within the bounds of the study. Some of these bounds come from how the comparison with ARM-FM is set up and from the models it uses, and others from the tasks that FARM can state.
 
-FARM changes only one step of ARM-FM, the generation of the RM. The labelling functions, the state descriptions and their embeddings follow ARM-FM and sit outside the main comparison, so the comparison with ARM-FM is isolated to that step. The ARM-FM that FARM is compared with is a reconstruction, rebuilt from the paper and from a public repository of its first author. Its results may therefore differ from the original ones (Section~\ref{sec:critique}). Both methods also run on the same two models, \texttt{deepseek-v4.1-flash} as generator and \texttt{glm-5.3-flash} as critic, where the ARM-FM paper used GPT-4o. These models are small and cheap on purpose. They are not the strongest available, but they are enough to test the method and they keep it accessible. Whether the comparison holds with other models is not tested. FARM's generation alone is scored with ten other models, on 46 texts with three runs each (Section~\ref{sec:res-models}).
+FARM changes only one step of ARM-FM, the generation of the RM. The labelling functions, the state descriptions and their embeddings follow ARM-FM and sit outside the main comparison, so the comparison with ARM-FM is isolated to that step. The ARM-FM that FARM is compared with is a reconstruction, rebuilt from the paper and from a public repository of its first author. Its results may therefore differ from the original ones (Section~\ref{sec:critique}). Both methods also run on the same two models, \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic, where the ARM-FM paper used GPT-4o. These models are small and cheap on purpose. They are not the strongest available, but they are enough to test the method and they keep it accessible. Whether the comparison holds with other models is not tested. FARM's generation alone is scored with ten other models, on 46 texts with three runs each (Section~\ref{sec:res-models}).
 
-The other bounds concern the tasks. FARM states tasks with the eight Declare templates of IBM nl2ltl, read as LTLf over finite traces. A task that these templates cannot state is outside its reach (Section~\ref{sec:lim-conditions}), and a model that writes LTLf directly is future work (Section~\ref{sec:fw-ltlf}). The work also leaves out tasks that ask to optimise a quantity, such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path}, and behaviour that a person cannot put into words. A clause is met or broken over a whole run, so it cannot ask for as much of something as possible, and a behaviour with no words gives no clauses to write (Section~\ref{sec:lim-quantities}). The first group of bounds limits what the comparison with ARM-FM shows, and the second limits the tasks that FARM can state.
+The other bounds concern the tasks. FARM states tasks with the eight Declare templates of IBM NL2LTL, read as LTLf over finite traces. A task that these templates cannot state is outside its reach (Section~\ref{sec:lim-conditions}), and a model that writes LTLf directly is future work (Section~\ref{sec:fw-ltlf}). The work also leaves out tasks that ask to optimise a quantity, such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path}, and behaviour that a person cannot put into words. A clause is met or broken over a whole run, so it cannot ask for as much of something as possible, and a behaviour with no words gives no clauses to write (Section~\ref{sec:lim-quantities}). The first group of bounds limits what the comparison with ARM-FM shows, and the second limits the tasks that FARM can state.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                 FUTURE WORK                                 %
@@ -2305,7 +2311,7 @@ One study of the Results chapter still waits for data, the study of other langua
 
 \section{Smaller RMs}
 \label{sec:fw-size}
-A FARM RM is the intersection of one automaton per clause. It is minimised by merging the states that behave the same, but it still grows with the number of clauses (Sections~\ref{sec:step4} and~\ref{sec:lim-size}).
+A FARM RM is the intersection of one automaton per clause. It is minimised by merging the states that behave the same, but it still grows with the number of clauses (Sections~\ref{sec:refinement} and~\ref{sec:lim-size}).
 
 The boil task of the shop, which has six hard rules, shows this growth. Each of these rules is either waiting for its answer or not, so the RM holds one state for each combination of the six, plus the well. That gives 65 states and 10,662 transitions (Section~\ref{sec:res-shop}). The RM is already minimised giving the conditions in which it was built, so none of its states can be merged without changing what it pays.
 
@@ -2313,11 +2319,11 @@ The first step in this direction could be to measure how the size grows with the
 
 \section{A model that writes LTLf}
 \label{sec:fw-ltlf}
-The generator picks clauses from eight templates whose arguments are single declared facts. A task can therefore say no more than those templates state (Section~\ref{sec:lim-conditions}), and the generator cannot use other logical constructs to simplify the formulas of a task.
+The Generator picks clauses from eight templates whose arguments are single declared facts. A task can therefore say no more than those templates state (Section~\ref{sec:lim-conditions}), and the Generator cannot use other logical constructs to simplify the formulas of a task.
 
 A further step is a generator that writes the LTLf formulas itself. Such a model could state negated conditions, alternatives and nested conditions. This way, it could give shorter formulas and smaller RMs, and state tasks that the templates cannot. In exchange, it would give up what the fixed catalogue gives, a known meaning, automaton and price for every clause. 
 
-For example, a shop task with a chain of four steps: every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). With the templates, the generator states the chain link by link, as three \tmpl{Response} clauses:
+For example, a shop task with a chain of four steps: every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). With the templates, the Generator states the chain link by link, as three \tmpl{Response} clauses:
 \[
 \mathrm{G}\,(a \rightarrow \mathrm{F}\,b) \;\wedge\; \mathrm{G}\,(b \rightarrow \mathrm{F}\,c) \;\wedge\; \mathrm{G}\,(c \rightarrow \mathrm{F}\,d)
 \]
@@ -2331,11 +2337,11 @@ The rest of the pipeline should hold. Whether it does still needs testing. A fir
 
 \section{A way to refuse}
 \label{sec:fw-refusal}
-The generator's answer is a list of clauses with no way to refuse. A task it should refuse therefore ends in failed attempts, or in clauses that come close and do not say what they leave out (Section~\ref{sec:lim-anomalies}).
+The Generator's answer is a list of clauses with no way to refuse. A task it should refuse therefore ends in failed attempts, or in clauses that come close and do not say what they leave out (Section~\ref{sec:lim-anomalies}).
 
 A field for a refusal, with its reason, would let the model report a task that cannot be done, a fact the environment does not declare or a wording it cannot settle. A person could then fix the task or the environment description. 
 
-The first step is to add the field  on the generator output schema, adjust the prompt and test it on tasks built to be refused.
+The first step is to add the field  on the Generator output schema, adjust the prompt and test it on tasks built to be refused.
 
 \section{Counting}
 \label{sec:fw-counting}
@@ -2349,7 +2355,7 @@ The first step is to find how a count would be written as a clause and priced, i
 \label{sec:fw-inherited}
 The parts that FARM takes from ARM-FM unchanged, the labelling function, the state descriptions and the training, can each be improved.
 
-The labelling function is one case. A model writes its code, and its critic reads that code without seeing the labels it gives in the environment. The scripted-plan check catches some faults, such as the labelling function of one ARM-FM RM, which crashes (Table~\ref{tab:res-armfm-failures}). However, it catches them only on the plans it runs. 
+The labelling function is one case. A model writes its code, and its Critic reads that code without seeing the labels it gives in the environment. The scripted-plan check catches some faults, such as the labelling function of one ARM-FM RM, which crashes (Table~\ref{tab:res-armfm-failures}). However, it catches them only on the plans it runs. 
 
 The state descriptions are another. The agent sees its current RM state as a text embedding of that state's description, which has 768 values (Appendix~\ref{app:training-settings}). The 768 values do not reach the agent as they are. A small network of two layers first reduces them to 192. These then join the features that the agent takes from its observation. The training script of ARM-FM's first author does this \cite{armfm_code}. The paper itself does not describe the network.
 
@@ -2412,7 +2418,7 @@ SDG 17. Partnerships for the goals. & & & & X \\ \bottomrule
 This thesis is a technical work in reinforcement learning. It proposes FARM, a method that builds RMs from tasks written in plain language, and measures the RMs and the agents that learn with them in simulated environments. It does not address a social or environmental problem directly, so most goals do not apply. Its contribution is a research method, not a deployed system.
 
 \subsection{SDG 9: Industry, innovation and infrastructure}
-The work is research, so this is the goal it relates to most. Within it, the relation is highest with target 9.5, which asks to enhance scientific research and upgrade technological capabilities. The thesis contributes a method to one research problem, the writing of rewards for reinforcement learning. It also extends the open tools it builds on in public forks of IBM nl2ltl and FL-AT (Appendix~\ref{app:implementation}).
+The work is research, so this is the goal it relates to most. Within it, the relation is highest with target 9.5, which asks to enhance scientific research and upgrade technological capabilities. The thesis contributes a method to one research problem, the writing of rewards for reinforcement learning. It also extends the open tools it builds on in public forks of IBM NL2LTL and FL-AT (Appendix~\ref{app:implementation}).
 
 The intended benefit is reward design that needs no expert in reinforcement learning. People who train agents, and people who know a task but not reinforcement learning, could then state the task and get an RM that generates the reward (Chapter~\ref{chap:introduction}). The method also uses small and cheap language models on purpose, which keeps it within reach of groups without large computing budgets. These benefits are intended. No study with users was run, so they are not measured.
 
@@ -2420,7 +2426,7 @@ The intended benefit is reward design that needs no expert in reinforcement lear
 Writing and tuning a reward function by hand takes time and needs expertise in both the task and reinforcement learning. Target 8.2 asks for higher productivity through technological upgrading and innovation. FARM builds the RM from the task with no edit by hand, so it could save part of that work. The relation is low because the time saved is not measured.
 
 \subsection{SDG 12: Responsible consumption and production}
-This goal relates to the computing that the method needs. Target 12.2 asks for the efficient use of natural resources. Of the four steps of FARM, only the generator and the critic call a language model, and both models are small. Steps 2 and 3, the compiler, call none, since fixed tools build the RM from the clauses. The training runs of the evaluation still use computing power. The energy used by the work was not measured, so the relation is low.
+This goal relates to the computing that the method needs. Target 12.2 asks for the efficient use of natural resources. Of the four steps of FARM, only the Generator and the Critic call a language model, and both models are small. Steps 2 and 3, the compiler, call none, since fixed tools build the RM from the clauses. The training runs of the evaluation still use computing power. The energy used by the work was not measured, so the relation is low.
 
 \subsection{SDG 16: Peace, justice and strong institutions}
 The goal includes accountable and transparent institutions. The work relates to it only indirectly, through the transparency of automated systems. In FARM each clause states its part of the task in one plain sentence. The RM follows the chosen clauses exactly, and a broken hard rule ends the episode in the well (Chapter~\ref{chap:farm}). A person can therefore read what an agent is rewarded for, and check it against the task, before the agent trains. The model can still choose clauses that do not fit the task (Chapter~\ref{chap:limitations}). This transparency therefore does not replace a review of the clauses.
@@ -2431,7 +2437,7 @@ The goal includes accountable and transparent institutions. The work relates to 
 
 \chapter{Development process and AI usage}
 \label{app:dev-process}
-Most of this work is built and checked through a workflow with AI agents: the system, its methodology and experiments, and this document. This appendix is about the AI used to build the work, not about the two language models inside FARM. The generator and the critic belong to the method and are described in Chapter~\ref{chap:farm}.
+Most of this work is built and checked through a workflow with AI agents: the system, its methodology and experiments, and this document. This appendix is about the AI used to build the work, not about the two language models inside FARM. The Generator and the Critic belong to the method and are described in Chapter~\ref{chap:farm}.
 
 \section{How the work started}
 \label{app:dev-start}
@@ -2439,7 +2445,7 @@ The work goes through four periods, the last of which is the main development:
 \begin{enumerate}
     \item \textbf{RMs in practice}: the work starts by studying what RMs are, with examples built and tried by hand. A first implementation of counterfactual experiences for RMs (CRM) \cite{icarte2022reward} shows how RMs work and what can be done with them.
     \item \textbf{Aims}: the aim of bringing AI closer to what people want (Section~\ref{sec:proposal}) is set against what other work does with RMs and what is feasible.
-    \item \textbf{A first prototype}: with the goal framed and ARM-FM as the reference, a base prototype of the whole pipeline is built. It joins IBM's nl2ltl and FL-AT with a small post-process and the critic.
+    \item \textbf{A first prototype}: with the goal framed and ARM-FM as the reference, a base prototype of the whole pipeline is built. It joins IBM's NL2LTL and FL-AT with a small refinement step and the Critic.
     \item \textbf{Iteration}: from the prototype on, the work runs in cycles of investigating, changing and testing. AI agents take the largest part in this period.
 \end{enumerate}
 
@@ -2465,7 +2471,7 @@ Besides the AI agents, the work relies on four general tools and two tools built
 A small local web page gathers the human input and the settings of a run (Figure~\ref{fig:dev-web-ui}). It is \texttt{app/app.py}, built with the Python library Dash, and it does four things:
 \begin{itemize}
     \item \textbf{Input}: it loads the environment description in Markdown, or a task list that names an environment and its tasks, and takes the tasks to build.
-    \item \textbf{Settings}: it sets the number of attempts, the thinking level and the optional steps, such as the critic, the state descriptions and the local embeddings.
+    \item \textbf{Settings}: it sets the number of attempts, the thinking level and the optional steps, such as the Critic, the state descriptions and the local embeddings.
     \item \textbf{Run}: it shows the log, the warnings and the errors. At the end it shows the RM built, drawn by the viewer of Section~\ref{app:viewer}.
     \item \textbf{Saved RMs}: it also loads a saved RM to view it.
 \end{itemize}
@@ -2473,7 +2479,7 @@ A small local web page gathers the human input and the settings of a run (Figure
 \begin{figure}[H]
 \centering
 \IfFileExists{images/devprocess/web-ui.png}{\includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/devprocess/web-ui.png}}{\tbd{screenshot of the local web page}}
-\caption[The local web page for the settings of a run]{One local web page holds the settings of a run and shows its result. It holds the generator and critic settings, the environment description and the tasks, and shows the compiled RM with its state graph.}
+\caption[The local web page for the settings of a run]{One local web page holds the settings of a run and shows its result. It holds the Generator and Critic settings, the environment description and the tasks, and shows the compiled RM with its state graph.}
 \label{fig:dev-web-ui}
 \end{figure}
 
@@ -2525,31 +2531,31 @@ Chapter~\ref{chap:farm} describes the method, and this appendix holds the implem
 
 \section{Contributions}
 \label{app:contributions}
-FARM makes fifteen additions to the tools it builds on, IBM nl2ltl, FL-AT and MONA, and to the generation step of ARM-FM:
+FARM makes fifteen additions to the tools it builds on, IBM NL2LTL, FL-AT and MONA, and to the generation step of ARM-FM:
 \begin{itemize}
     \item \textbf{Prompt}: it offers all eight Declare templates, with the meaning, kind and formula of each. It serves any environment, because the propositions and their meaning come from the environment description (Section~\ref{sec:step1}).
-    \item \textbf{Restricted answer}: each clause is a template, its propositions, a priority and one plain sentence. Only the first three reach the compiler, so tasks of one schema should get RMs of one shape (Sections~\ref{sec:step1} and~\ref{sec:task-schemas}).
+    \item \textbf{Restricted answer}: each clause is a template, its propositions, a priority and one plain sentence. Only the first three reach the compiler, so tasks of one schema should get RMs of one shape (Section~\ref{sec:step1}).
     \item \textbf{Priority}: each clause is hard or soft, as the preference cues of the task set it. IBM's templates have no such priority (Section~\ref{sec:step1}).
-    \item \textbf{FL-AT fork}: it drops MONA's first state only when it is redundant, and it returns the state of every clause in each intersection state (Sections~\ref{sec:step2} and~\ref{sec:step3}).
-    \item \textbf{Final states and well}: the hard clauses set the final states and one well, in place of the accepting states and the rewards of FL-AT (Section~\ref{sec:step4}).
-    \item \textbf{Rewards}: they count the stages still owed. A step closer pays, a new thing to do costs, and reaching the final state pays \gain{$+10$} (Section~\ref{sec:step4}).
+    \item \textbf{FL-AT fork}: it drops MONA's first state only when it is redundant, and it returns the state of every clause in each intersection state (Sections~\ref{sec:translation} and~\ref{sec:intersection}).
+    \item \textbf{Final states and well}: the hard clauses set the final states and one well, in place of the accepting states and the rewards of FL-AT (Section~\ref{sec:refinement}).
+    \item \textbf{Rewards}: they count the stages still owed. A step closer pays, a new thing to do costs, and reaching the final state pays \gain{$+10$} (Section~\ref{sec:refinement}).
     \item \textbf{Re-arming and folding}: soft rules are re-armed, so that every new break is penalised, and \soft{Absence} clauses are folded and add no state to the RM (Section~\ref{sec:recurrent}).
     \item \textbf{Hard-break price}: a hard break costs more than breaking soft rules at every step up to the step limit. This price applies when the task has a soft clause (Section~\ref{sec:well-charge}).
     \item \textbf{Take-back}: the edge into the well takes back the progress already paid (Section~\ref{sec:well-charge}).
-    \item \textbf{Merge and minimisation}: MONA's start state is merged with its idle successor, and the RM is minimised once its rewards are set (Sections~\ref{sec:start-merge} and~\ref{sec:step4}).
-    \item \textbf{Loop check}: it refuses any RM with a loop whose rewards add up to more than zero (Section~\ref{sec:step4}).
-    \item \textbf{Order check}: it checks that an RM pays the five episodes in order, from finished to hard break, when FARM prepares it for training (Section~\ref{sec:step4}).
-    \item \textbf{Critic}: it reviews the clauses, not the RM text, and never edits the RM. Its model must differ from the generator's (Section~\ref{sec:step5}).
-    \item \textbf{Compiler clues}: the critic gets each rule in plain words, the hard clauses that the others imply, and the events that every way to finish includes (Section~\ref{sec:step5}).
+    \item \textbf{Merge and minimisation}: MONA's start state is merged with its idle successor, and the RM is minimised once its rewards are set (Sections~\ref{sec:start-merge} and~\ref{sec:refinement}).
+    \item \textbf{Loop check}: it refuses any RM with a loop whose rewards add up to more than zero (Section~\ref{sec:refinement}).
+    \item \textbf{Order check}: it checks that an RM pays the five episodes in order, from finished to hard break, when FARM prepares it for training (Section~\ref{sec:refinement}).
+    \item \textbf{Critic}: it reviews the clauses, not the RM text, and never edits the RM. Its model must differ from the Generator's (Section~\ref{sec:critic}).
+    \item \textbf{Compiler clues}: the Critic gets each rule in plain words, the hard clauses that the others imply, and the events that every way to finish includes (Section~\ref{sec:critic}).
     \item \textbf{RM format}: ARM-FM's format is extended with explicit final and rejecting states and one event expression per transition (Section~\ref{sec:output-format}).
 \end{itemize}
 
-\section{IBM nl2ltl}
-In Step~1 the LTLf formula of each clause comes from the templates of IBM's nl2ltl. FARM uses them through a fork (\url{https://github.com/MiquelGomezCorral/nl2ltl}) of \url{https://github.com/IBM/nl2ltl} \cite{nl2ltl_code}. It reuses only the template classes and the LTLf builders. The GPT engine of nl2ltl is bypassed, and FARM supplies its own engine in its place. That engine asks a language model for a list of clauses under a JSON schema, and then passes each clause to the Declare template classes of nl2ltl, which build the LTLf formula.
+\section{IBM NL2LTL}
+In Step~1 the LTLf formula of each clause comes from the templates of IBM's NL2LTL. FARM uses them through a fork (\url{https://github.com/MiquelGomezCorral/nl2ltl}) of \url{https://github.com/IBM/nl2ltl} \cite{nl2ltl_code}. It reuses only the template classes and the LTLf builders. The GPT engine of NL2LTL is bypassed, and FARM supplies its own engine in its place. That engine asks a language model for a list of clauses under a JSON schema, and then passes each clause to the Declare template classes of NL2LTL, which build the LTLf formula.
 
-FARM talks to four model providers, OpenAI, OpenCode, Antigravity and a local server (vLLM or Ollama), through one engine each, and every engine returns the clauses under the same JSON schema. The study of other language models calls Haiku 5.5 and GPT-6 Luna through their makers' command-line tools, outside these engines, and its open-weight models through the local engine (Section~\ref{sec:res-models}). The generator and the critic are configured separately.
+FARM talks to four model providers, OpenAI, OpenCode, Antigravity and a local server (vLLM or Ollama), through one engine each, and every engine returns the clauses under the same JSON schema. The study of other language models calls Haiku 5.5 and GPT-6 Luna through their makers' command-line tools, outside these engines, and its open-weight models through the local engine (Section~\ref{sec:res-models}). The Generator and the Critic are configured separately.
 
-The template classes of nl2ltl cover all eight Declare templates of Table~\ref{tab:templates}. The GPT prompt of nl2ltl, by contrast, lets the model choose only five: \tmpl{Existence}, \tmpl{ExistenceTwo}, \tmpl{Response}, \mbox{\tmpl{ChainResponse}} and \tmpl{RespondedExistence}.
+The template classes of NL2LTL cover all eight Declare templates of Table~\ref{tab:templates}. The GPT prompt of NL2LTL, by contrast, lets the model choose only five: \tmpl{Existence}, \tmpl{ExistenceTwo}, \tmpl{Response}, \mbox{\tmpl{ChainResponse}} and \tmpl{RespondedExistence}.
 
 That prompt also gives the model little to choose with. It is a list of solved examples from business applications, with no definition of the templates and no description of an environment, so the model has to work out from the examples what each template means. FARM replaces it with a prompt of its own (Section~\ref{app:generator-prompt}), which changes three things:
 \begin{itemize}
@@ -2565,9 +2571,9 @@ The answer changes too. The engine builds a JSON schema for each task from the e
     \item \texttt{propositions}. The arguments of the template in order, one or two as the template takes. Only the names that the environment description lists are accepted.
     \item \texttt{priority}. Either \texttt{hard} or \texttt{soft}.
 \end{itemize}
-The schema accepts no other field, so an answer cannot carry a formula, a state or a reward. The compiler reads the last three fields and never the sentence. The priority is the field that the templates of nl2ltl do not have. It is asked for in two places. The prompt says when a clause is soft, and the schema makes it a field that every clause must fill. Listing~\ref{lst:generator-answer} shows the answer for the \runex{careful key} example.
+The schema accepts no other field, so an answer cannot carry a formula, a state or a reward. The compiler reads the last three fields and never the sentence. The priority is the field that the templates of NL2LTL do not have. It is asked for in two places. The prompt says when a clause is soft, and the schema makes it a field that every clause must fill. Listing~\ref{lst:generator-answer} shows the answer for the \runex{careful key} example.
 
-\begin{lstlisting}[language={}, basicstyle=\ttfamily\footnotesize, upquote=true, caption={The answer of the generator for the \runex{careful key} example.}, label={lst:generator-answer}]
+\begin{lstlisting}[language={}, basicstyle=\ttfamily\footnotesize, upquote=true, caption={The answer of the Generator for the \runex{careful key} example.}, label={lst:generator-answer}]
 {"clauses": [
   {"normalized_clause": "Reach the goal at least once.",
    "pattern": "Existence",
@@ -2581,7 +2587,7 @@ The schema accepts no other field, so an answer cannot carry a formula, a state 
 \end{lstlisting}
 
 \section{FL-AT}
-Steps 2.1 and 2.3 run on FL-AT. FARM uses it through a fork (\url{https://github.com/MiquelGomezCorral/Flat}) of \url{https://github.com/Jamidd/Flat} \cite{flat_code}, which makes four main changes. The last two are the ones that Section~\ref{sec:step2} presents:
+Steps 2.1 and 2.3 run on FL-AT. FARM uses it through a fork (\url{https://github.com/MiquelGomezCorral/Flat}) of \url{https://github.com/Jamidd/Flat} \cite{flat_code}, which makes four main changes. The last two are the ones that Section~\ref{sec:translation} presents:
 \begin{itemize}
     \item MONA runs in a subprocess with temporary files, where the original wrote a file in the working folder through \texttt{os.system}. Its output is parsed strictly, so an automaton that repeats a guard out of one state stops the build with an error.
     \item Proposition names are renamed with regular expressions, where the original split strings and evaluated labels.
@@ -2589,11 +2595,11 @@ Steps 2.1 and 2.3 run on FL-AT. FARM uses it through a fork (\url{https://github
     \item The state tuples of the intersection are exported, so that each intersection state tells which state every clause is in.
 \end{itemize}
 
-\section{The generator prompt}
+\section{The Generator prompt}
 \label{app:generator-prompt}
-The prompt of the generator has three parts: a system message, a user message and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its LTLf formula in IBM's syntax. It states that only \tmpl{Existence} and \tmpl{ExistenceTwo} are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical wordings to templates.
+The prompt of the Generator has three parts: a system prompt, a user prompt and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its LTLf formula in IBM's syntax. It states that only \tmpl{Existence} and \tmpl{ExistenceTwo} are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical wordings to templates.
 
-The model is a general-purpose one, so it needs instructions to know what job it has to do. The system message gives the general ones, that is, what the work is, how to do it, what the model receives on each run and some worked examples. The user message is specific to a single run. It carries the task, the environment description in Markdown and, on a retry, the comments of the critic. The propositions come from the environment description, so the same prompt serves any environment.
+The model is a general-purpose one, so it needs instructions to know what job it has to do. The system prompt gives the general ones, that is, what the work is, how to do it, what the model receives on each run and some worked examples. The user prompt is specific to a single run. It carries the task, the environment description in Markdown and, on a retry, the comments of the Critic. The propositions come from the environment description, so the same prompt serves any environment.
 
 The instructions for the priority list the preference cues that make a clause soft: ``if possible'', ``preferably'', ``ideally'', ``try to'', ``when you can'', ``it would be nice'' and, for a ban, ``try not to''. Every other clause is hard. A cue covers the step it qualifies, not the order word that leads into that step.
 
@@ -2628,12 +2634,12 @@ An environment description has eight parts.
 
 Note that no RM is mentioned, nor any code reference or implementation detail. The environment description is a plain-language document that any person can read and understand. These sections are selected with no other criteria of what is usually found on the public RL environments online.
 
-Listing~\ref{lst:env-description} reproduces the environment description of \env{DoorKey}, the file that the generator reads for any task in that environment (Section~\ref{sec:step1}). The running examples of Chapter~\ref{chap:farm} were built with it, and its four propositions are the ones their clauses use.
+Listing~\ref{lst:env-description} reproduces the environment description of \env{DoorKey}, the file that the Generator reads for any task in that environment (Section~\ref{sec:step1}). The running examples of Chapter~\ref{chap:farm} were built with it, and its four propositions are the ones their clauses use.
 
 \lstinputlisting[language={}, basicstyle=\ttfamily\footnotesize, breakatwhitespace=true, upquote=true, caption={The environment description of \env{DoorKey}.}, label={lst:env-description}]{images/farm/doorkey-environment.md}
 
-\section{The post-process}
-Three parts of the post-process of Step~3 need more detail than Chapter~\ref{chap:farm} gives: the test for goals and rules, the count of stages and the minimisation of the RM. The order check of Section~\ref{sec:reward-assignment} also needs the step limit, and without one it records the order as not checked.
+\section{The RM refinement}
+Three parts of the RM refinement (Step~3) need more detail than Chapter~\ref{chap:farm} gives: the test for goals and rules, the count of stages and the minimisation of the RM. The order check of Section~\ref{sec:reward-assignment} also needs the step limit, and without one it records the order as not checked.
 
 \subsection{Goals and rules}
 The compiler applies the test of Section~\ref{sec:templates} on a later step without a list of templates or mapping. It does so by looking at one intermediate product of the process, so if other templates are added, the test will still work on them. Yet it is appropriate to show here the kind of each template. \tmpl{Existence} and \tmpl{ExistenceTwo} are goals, and the other six templates are rules.
@@ -2652,19 +2658,19 @@ Without a final state, every clause, hard or soft, uses this local count.
 \subsection{Minimisation}
 Minimisation makes the RM smaller. After the rewards are set, states that pay the same, lead to the same states on every input and end an episode alike are merged into one. Minimisation is a setting, on by default.
 
-\section{Retries and the critic}
-A rejection by the critic starts a new attempt (Section~\ref{sec:step5}). Failures of providers and tools, and inputs too large for the critic, follow rules of their own:
+\section{Retries and the Critic}
+A rejection by the Critic starts a new attempt (Section~\ref{sec:critic}). Failures of providers and tools, and inputs too large for the Critic, follow rules of their own:
 \begin{itemize}
-    \item \textbf{Generator provider}: a passing failure of the generator's provider, such as a timeout or a rate limit, uses no attempt. The same attempt is rerun, up to ten times in a row.
-    \item \textbf{Invalid generator answer}: it uses an attempt, like a rejection.
-    \item \textbf{Critic}: a failed critic request, or a critic answer that cannot be read, is repeated on the same candidate, up to ten times.
+    \item \textbf{Generator provider}: a passing failure of the Generator's provider, such as a timeout or a rate limit, uses no attempt. The same attempt is rerun, up to ten times in a row.
+    \item \textbf{Invalid Generator answer}: it uses an attempt, like a rejection.
+    \item \textbf{Critic}: a failed Critic request, or a Critic answer that cannot be read, is repeated on the same candidate, up to ten times.
     \item \textbf{Limits and permanent errors}: when either limit of ten runs out, or when a provider gives a permanent error, the run ends.
     \item \textbf{MONA or FL-AT}: a failure of MONA, or of FL-AT's translation of the formula into MONA's input, also ends the run instead of using an attempt.
-    \item \textbf{Large inputs}: an RM text longer than 200{,}000 characters reaches the critic as a summary. A task with more than twelve propositions gets no compiler clues.
+    \item \textbf{Large inputs}: an RM text longer than 200{,}000 characters reaches the Critic as a summary. A task with more than twelve propositions gets no compiler clues.
 \end{itemize}
 
 \section{State descriptions}
-A LARM, the output of ARM-FM, is an RM with the code of its labelling functions and a description of each state (Section~\ref{sec:sota-armfm}). FARM builds these two parts the way ARM-FM does. After the RM is built, a \textbf{tagger} writes one description per state. It sends the states in batches of twenty, with up to three requests per batch. At a later commit than the final run's, it also sees the information that the critic received (Section~\ref{app:models-settings}).
+A LARM, the output of ARM-FM, is an RM with the code of its labelling functions and a description of each state (Section~\ref{sec:sota-armfm}). FARM builds these two parts the way ARM-FM does. After the RM is built, a \textbf{tagger} writes one description per state. It sends the states in batches of twenty, with up to three requests per batch. At a later commit than the final run's, it also sees the information that the Critic received (Section~\ref{app:models-settings}).
 
 \section{RM format}
 The format of FARM differs from that of ARM-FM (Listing~\ref{lst:armfm-doorkey}) in four points:
@@ -2687,9 +2693,9 @@ The label \textit{mixed} means that the rewards differ, not that the colour is n
 
 \section{Models and settings}
 \label{app:models-settings}
-Unless stated otherwise, generation uses FARM's default settings: the OpenCode provider, \texttt{deepseek-v4.1-flash} as generator, \texttt{glm-5.3-flash} as critic and thinking level max. The generator has three attempts by default, and the benchmark gives ten (Section~\ref{sec:step5}).
+Unless stated otherwise, generation uses FARM's default settings: the OpenCode provider, \texttt{deepseek-v4.1-flash} as Generator, \texttt{glm-5.3-flash} as Critic and thinking level max. The Generator has three attempts by default, and the benchmark gives ten (Section~\ref{sec:critic}).
 
-The final run builds FARM's RMs with the code at commit \texttt{809dfe3} of the repository of this thesis, and ARM-FM's at that commit or at nearby ones where ARM-FM's code is the same. Its scripted-plan check includes one correction from commit \texttt{57a91cb}, the rule for a plan that breaks only soft rules (Section~\ref{app:eval-machines}). The running examples (Appendix~\ref{app:running}) and two more groups of FARM's RMs were built later, with the code of commit \texttt{881b22d}. They are the RMs of the delivering and taking-orders tasks of the shop, with and without the siren, and the RM of the box-carry tasks with a soft rule. There the tagger also sees the information that the critic received. The tagger writes only the state descriptions, so at both commits FARM's clauses, formulas and RMs come from the same generator, critic, prompts and compiler.
+The final run builds FARM's RMs with the code at commit \texttt{809dfe3} of the repository of this thesis, and ARM-FM's at that commit or at nearby ones where ARM-FM's code is the same. Its scripted-plan check includes one correction from commit \texttt{57a91cb}, the rule for a plan that breaks only soft rules (Section~\ref{app:eval-machines}). The running examples (Appendix~\ref{app:running}) and two more groups of FARM's RMs were built later, with the code of commit \texttt{881b22d}. They are the RMs of the delivering and taking-orders tasks of the shop, with and without the siren, and the RM of the box-carry tasks with a soft rule. There the tagger also sees the information that the Critic received. The tagger writes only the state descriptions, so at both commits FARM's clauses, formulas and RMs come from the same Generator, Critic, prompts and compiler.
 
 \subsection{Training settings of the benchmark}
 \label{app:training-settings}
@@ -2760,7 +2766,7 @@ The task's environment is one of the four levels of the base group. These levels
 \end{itemize}
 \noindent The other groups reuse these levels or bring the environments presented in Section~\ref{sec:eval-cards}. The pilot group runs \env{DoorKey} and \env{UnlockPickup} on one fixed layout, and the complex group runs \env{KeyCorridor} S4R3, \env{BlockedUnlockPickup} and the service room. The forced-start levels start with a step already done, such as the key already held. In the shop, the agent can take orders, cook at the stove, serve at the counter, pick up fallen food and toggle a siren. Two environments run on timings of their own. In the box-carry group, the agent holds a box that falls by itself at a random step from 2 to 8. In the zombie lanes, the zombies walk one cell every three steps, the agent kills a zombie by moving onto it, and the tasks are about the zombies it kills or lets through.
 
-A task with several accepted answers lists the expected clauses first, and a separate check asks whether the generator favours that answer. Six of the accepted answers were added after the generator's outputs were read. Three are another fair reading of the task's wording, and three add a rule the task already implies, so the RM teaches the same behaviour. It compares how often the generator picks the first-listed answer with a choice at random among the task's accepted answers (Appendix~\ref{app:res-choice}).
+A task with several accepted answers lists the expected clauses first, and a separate check asks whether the Generator favours that answer. Six of the accepted answers were added after the Generator's outputs were read. Three are another fair reading of the task's wording, and three add a rule the task already implies, so the RM teaches the same behaviour. It compares how often the Generator picks the first-listed answer with a choice at random among the task's accepted answers (Appendix~\ref{app:res-choice}).
 
 The 60 tasks of the training experiment come from the 126 tasks of the task files in six ways:
 \begin{itemize}
@@ -2778,7 +2784,7 @@ The 60 tasks of the training experiment come from the 126 tasks of the task file
 \label{app:eval-learning}
 The training experiment of Section~\ref{sec:eval-learning} depends on a rebuilt baseline, on the setting of each group and on rules that the chapter gives in short. This section completes each of them.
 
-From the first author's repository, the rebuilt ARM-FM takes the prompts and RMs of the MiniGrid tasks. Among the parts that neither the repository nor the paper's appendices document, the reconstruction covers how the later rounds of the generator and the critic are framed.
+From the first author's repository, the rebuilt ARM-FM takes the prompts and RMs of the MiniGrid tasks. Among the parts that neither the repository nor the paper's appendices document, the reconstruction covers how the later rounds of the Generator and the Critic are framed.
 
 The groups differ in their setting, and Table~\ref{tab:eval-training} lists them. In most groups, the agent of FARM and ARM-FM sees its current RM state as a text embedding of the state's description, as in ARM-FM (Section~\ref{sec:sota-armfm}). In every judged episode, the agent takes its most likely action at every step. The pilot tasks, for example, play one judged episode, because on their one fixed layout every judged episode would be the same. The PPO values behind the first setting, such as its learning rate, are listed in Table~\ref{tab:app-ppo}, in Appendix~\ref{app:training-settings}.
 
@@ -2857,9 +2863,9 @@ This appendix holds the counts and tables behind Chapter~\ref{chap:results}. Amo
 \section{RMs built and rounds taken}
 \label{app:res-counts}
 
-Table~\ref{tab:app-res-counts} counts the RMs each method built and the rounds they took, behind Section~\ref{sec:res-built}. A round is one generator answer, an unreadable one included, in the RM phase or in the labelling phase (Section~\ref{sec:eval-arms}).
+Table~\ref{tab:app-res-counts} counts the RMs each method built and the rounds they took, behind Section~\ref{sec:res-built}. A round is one Generator answer, an unreadable one included, in the RM phase or in the labelling phase (Section~\ref{sec:eval-arms}).
 
-FARM's 265 RMs take 533 rounds of generator and critic, where the least possible is 530, one per phase. ARM-FM's 152 built RMs take 175 rounds of the RM phase and 153 of the labelling phase.
+FARM's 265 RMs take 533 rounds of Generator and Critic, where the least possible is 530, one per phase. ARM-FM's 152 built RMs take 175 rounds of the RM phase and 153 of the labelling phase.
 
 \begin{table}[!htb]
 \centering
@@ -2879,7 +2885,7 @@ Mean rounds of the RM phase / of the labelling phase & 1.004 / 1.008 \\ \midrule
 RMs asked & 266 \\
 Built & 152 \\
 \quad at the first try & 132 \\
-\quad after further attempts (19 after a rejection by its critic, 1 after an invalid first output) & 20 \\
+\quad after further attempts (19 after a rejection by its Critic, 1 after an invalid first output) & 20 \\
 Mean rounds of the RM phase / of the labelling phase & 1.151 / 1.007 \\
 Failed, all at the scripted-plan check & 114 \\ \bottomrule
 \end{tabular*}
@@ -2889,10 +2895,10 @@ Failed, all at the scripted-plan check & 114 \\ \bottomrule
 
 % Target: Appendix "Supporting results", section "How the generator chooses among accepted answers"
 % (from Results, Section sec:res-clauses; decided lines RB13, RB18, RB19, RB20 and Q46, PICK 13).
-\section{How the generator chooses among accepted answers}
+\section{How the Generator chooses among accepted answers}
 \label{app:res-choice}
 
-A task may accept several answers. Table~\ref{tab:app-res-choice} measures which one the generator picks. Its rows count three sets of runs from the thinking-level study and the generation experiment:
+A task may accept several answers. Table~\ref{tab:app-res-choice} measures which one the Generator picks. Its rows count three sets of runs from the thinking-level study and the generation experiment:
 \begin{itemize}
     \item \textbf{Thinking-level study}: the runs of the default pair in the study (Appendix~\ref{app:res-thinking}) on its 11 tasks with several accepted answers, three runs per task and level.
     \item \textbf{Ordered tasks of the generation experiment}: FARM's 12 RMs of the 6 ordered tasks among the 15 tasks of Section~\ref{sec:res-clauses}, one per wording.
@@ -2925,7 +2931,7 @@ RMs that take an alternative answer & generation experiment & 8 of 24 & 33\% & 1
 % PICK 13: the next two rows; cut one of them to take another option.
 RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ \bottomrule
 \end{tabular*}
-\caption[How the generator chooses among accepted answers]{Right runs of one wording almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
+\caption[How the Generator chooses among accepted answers]{Right runs of one wording almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
 \label{tab:app-res-choice}
 \end{table}
 
@@ -2934,11 +2940,11 @@ RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ 
 \section{Prompt versions before and after}
 \label{app:res-prompts}
 
-Two changes made during development are measured here: the versions of the generator prompt, and the compiler clues added to the critic.
+Two changes made during development are measured here: the versions of the Generator prompt, and the compiler clues added to the Critic.
 
-The generator prompt went through twelve versions, v0 to v11, measured over 2,430 runs on the tuning set. From the first version to the last, the share of ordered tasks written in the chain form rises from 52\% (22 of 42, 95\% Wilson interval 38\% to 67\%) to 81\% (68 of 84, 71\% to 88\%). That is short of the 90\% set as its target. Over the same versions, wrong RMs fall from 14\% (18 of 126 runs, 9\% to 22\%) to 12\% (31 of 252, 9\% to 17\%).
+The Generator prompt went through twelve versions, v0 to v11, measured over 2,430 runs on the tuning set. From the first version to the last, the share of ordered tasks written in the chain form rises from 52\% (22 of 42, 95\% Wilson interval 38\% to 67\%) to 81\% (68 of 84, 71\% to 88\%). That is short of the 90\% set as its target. Over the same versions, wrong RMs fall from 14\% (18 of 126 runs, 9\% to 22\%) to 12\% (31 of 252, 9\% to 17\%).
 
-Adding the compiler clues to the critic raises the share of labelled defects that the critic flags at its first call from 30\% (74 of 246, 95\% Wilson interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Through the full loop of generator and critic on 46 tasks, right RMs rise from 77\% (213 of 276, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%).
+Adding the compiler clues to the Critic raises the share of labelled defects that the Critic flags at its first call from 30\% (74 of 246, 95\% Wilson interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Through the full loop of Generator and Critic on 46 tasks, right RMs rise from 77\% (213 of 276, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%).
 
 % PICK NOISE
 By a rule of thumb, a move of less than about 10 points in the chain-form share counts here as noise. For example, one prompt version scored 75.0\% and, run again an hour later, 70.2\% (63 and 59 of 84). Two other versions differ by 12 points. The changes in wrong RMs, and in right RMs through the full loop, are other measures and were not repeated.
@@ -2976,7 +2982,7 @@ Llama 3.1 8B & 5\% (2--10) & -- & -- & -- & -- \\ \bottomrule
 \label{tab:app-res-thinking}
 \end{table}
 
-Llama 3.1 8B, which has no thinking mode, gets 7 of 138 right, although as its own critic it accepts 120 of its 138 RMs.
+Llama 3.1 8B, which has no thinking mode, gets 7 of 138 right, although as its own Critic it accepts 120 of its 138 RMs.
 
 Every run of the two studies has a limit of one hour. Nine runs reached it, six of Qwen3.8 27B with thinking off and three of Llama 3.1 8B. Each was run once more with the same settings, and its second result counts. A run cut short by a provider's usage limit was also run again, and only its second run counts.
 
@@ -3290,7 +3296,7 @@ Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serve
 \label{app:templates}
 This appendix shows what the compiler builds from each template alone, once hard and once soft, sixteen RMs in all. Each is the RM of a task with that one clause. The appendix goes with Table~\ref{tab:templates} of Step~1, which gives the eight Declare templates with their LTLf formulas and how to read them.
 
-Each row shows one template, hard on the left and soft on the right, and its caption gives the plain sentence of each version. As in Section~\ref{sec:run-step4}, a double circle marks the final state, the well is grey and implicit stays are not drawn. These RMs are small, so each arrow also carries its propositions next to its reward. The colour of an arrow follows the sign of its reward.
+Each row shows one template, hard on the left and soft on the right, and its caption gives the plain sentence of each version. As in Section~\ref{sec:run-refinement}, a double circle marks the final state, the well is grey and implicit stays are not drawn. These RMs are small, so each arrow also carries its propositions next to its reward. The colour of an arrow follows the sign of its reward.
 
 Three rules of Chapter~\ref{chap:farm} account for the shapes:
 \begin{itemize}
@@ -3313,9 +3319,9 @@ MONA's automata can hold two states that do no work in an RM, and FARM removes b
     \item \textbf{Panel~(b)}: the same automaton after FARM removes S0.
     \item \textbf{Panel~(c)}: the RM after Step~3. That step has merged the ``no step yet'' start S1 into its idle successor S2, which moves exactly like S1 on every input, and has set the reward of every edge.
 \end{itemize}
-Panels~(a) and~(b) draw every transition of the automaton, and double circles mark accepting states. Panel~(c) follows the convention of Section~\ref{sec:run-step4}. In it, the rejecting well u1 is grey and is entered with reward \loss{$-10$}, and the implicit stay of u0 is not drawn.
+Panels~(a) and~(b) draw every transition of the automaton, and double circles mark accepting states. Panel~(c) follows the convention of Section~\ref{sec:run-refinement}. In it, the rejecting well u1 is grey and is entered with reward \loss{$-10$}, and the implicit stay of u0 is not drawn.
 
-The \mbox{\runex{careful key}} (Section~\ref{sec:run-step4}) holds this clause as a soft one. The figure keeps it hard to show the well, so the RM of that example differs from panel~(c).
+The \mbox{\runex{careful key}} (Section~\ref{sec:run-refinement}) holds this clause as a soft one. The figure keeps it hard to show the well, so the RM of that example differs from panel~(c).
 
 \begin{figure}[H]
     \centering
@@ -3365,9 +3371,9 @@ Listing~\ref{lst:mona-rm} gives the text of the RM in panel~(c).
 \label{app:running}
 Chapter~\ref{chap:farm} follows three running examples step by step (Section~\ref{sec:running-examples}), and this appendix gathers their final versions. For each it gives the task, the clauses with their LTLf formulas, and the final RM as a simplified drawing and as text. Two of these parts are already in Chapter~\ref{chap:farm} and are not repeated: the text of the \runex{sequence} RM in Listing~\ref{lst:farm-example1} and the drawing of the \runex{careful key} in Figure~\ref{fig:ex3-rm}.
 
-All three ran on the description of the \env{DoorKey} $8 \times 8$ environment, at commit \texttt{881b22d}, where the tagger sees more than in the final run (Section~\ref{app:models-settings}). Each was built at the first attempt, and the critic accepted each with \texttt{NO CHANGES NEEDED}. No RM was edited by hand.
+All three ran on the description of the \env{DoorKey} $8 \times 8$ environment, at commit \texttt{881b22d}, where the tagger sees more than in the final run (Section~\ref{app:models-settings}). Each was built at the first attempt, and the Critic accepted each with \texttt{NO CHANGES NEEDED}. No RM was edited by hand.
 
-The drawings follow the convention of Section~\ref{sec:run-step4}, and the well is drawn in grey.
+The drawings follow the convention of Section~\ref{sec:run-refinement}, and the well is drawn in grey.
 
 \section{Sequence}
 The \runex{sequence} orders three steps, and every break of that order leads to the well.
@@ -3598,7 +3604,7 @@ The \runex{careful key} joins the goal with a preference, which costs reward whe
 
 \textbf{Clauses.} \tmpl{Existence}(\texttt{at\_goal}), hard, $\mathrm{F}\,\texttt{at\_goal}$; \tmpl{Absence}(\texttt{key\_lost}), soft, $\neg\,\mathrm{F}\,\texttt{key\_lost}$.
 
-\textbf{RM.} Two states and three transitions (Listing~\ref{lst:ex3-rm}). Figure~\ref{fig:ex3-rm} draws it, and Section~\ref{sec:run-step4} explains what each transition pays. The RM has no well.
+\textbf{RM.} Two states and three transitions (Listing~\ref{lst:ex3-rm}). Figure~\ref{fig:ex3-rm} draws it, and Section~\ref{sec:run-refinement} explains what each transition pays. The RM has no well.
 
 \noindent\begin{minipage}{\linewidth}
 \begin{lstlisting}[style=rm,caption={The RM of the \runex{careful-key} example.},label={lst:ex3-rm}]
