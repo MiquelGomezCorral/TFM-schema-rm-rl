@@ -173,6 +173,11 @@
 
 \newcommand{\runex}[1]{\textsc{#1}}  % running-example names (sequence, dropped key, careful key)
 \newcommand{\env}[1]{\textsf{\slshape #1}}  % environment names (DoorKey, UnlockPickup, KeyGift, the shop); change the style here
+\colorlet{clauseInk}{orange!55!black}  % ink of template names in the text; the clause boxes of the diagrams are orange too
+\NewDocumentCommand{\tmpl}{m}{\textsf{\textcolor{clauseInk}{#1}}}  % a template name: \tmpl{Existence}; change the style here
+\NewDocumentCommand{\hard}{m}{\textsf{\textcolor{clauseInk}{hard #1}}}  % a template with its priority: \hard{Existence}
+\NewDocumentCommand{\soft}{m}{\textsf{\textcolor{clauseInk}{soft #1}}}  % \soft{Absence}
+\pdfstringdefDisableCommands{\def\tmpl#1{#1}\def\hard#1{hard #1}\def\soft#1{soft #1}}  % plain text in PDF bookmarks
 \newcommand{\keyidea}[1]{\par\smallskip\noindent\hspace*{0.6em}{\color{gray!55}\vrule width 1.5pt}\hspace{8pt}\parbox[t]{\dimexpr\linewidth-0.6em-9.5pt\relax}{\itshape #1}\par\smallskip}  % key sentence: grey left bar, italic
 \newcommand{\gain}[1]{\textcolor{green!40!black}{\bfseries\boldmath #1}}  % a reward the machine pays (same green as the RM drawings)
 \newcommand{\loss}[1]{\textcolor{red!60!black}{\bfseries\boldmath #1}}  % a reward the machine takes (same red as the RM drawings)
@@ -217,7 +222,7 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
 \begin{description}
     \item[ARM-FM] Automated Reward Machines via Foundation Models: the method in which a foundation model writes an RM as text from a task in plain language. In this thesis it is also the method that trains on the RMs of its rebuilt version.
     \item[Clause] One template chosen by the generator, with the propositions it applies to, a priority, hard or soft, and one plain sentence that states its part of the task.
-    \item[Compiler] Steps 2 to 4 of FARM. They build the RM from the chosen clauses with fixed tools and call no language model.
+    \item[Compiler] Steps 2 and 3 of FARM. They build the RM from the chosen clauses with fixed tools and call no language model.
     \item[Critic] The second language model, different from the generator. It accepts the result or rejects it with comments, and it never edits the RM.
     \item[DFA] Deterministic finite automaton: an automaton with a finite set of states that reads a trace one step at a time and accepts or rejects it.
     \item[Experiment] One of the two parts of the evaluation. The generation experiment builds RMs and checks them against their tasks, and the training experiment trains agents on them and judges what they learn (Chapter~\ref{chap:evaluation}).
@@ -235,7 +240,7 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
     \item[LTL and LTLf] Linear Temporal Logic, a logic of properties over sequences of states. LTLf reads the same formulas over finite sequences, such as an episode.
     \item[Method] One of the ways of building RMs or of training that the evaluation compares, FARM and ARM-FM in the generation experiment, and these two and training with no RM (shown as ``no RM'' in tables and figures) in the training experiment.
     \item[Proposition] A fact about the environment that is true or false at each step, such as \texttt{has\_key}. The labelling function reports which propositions hold.
-    \item[Re-arming and folding] Two ways in which FARM handles a soft rule. A re-armed soft rule watches for the next break after each one, so every break costs again; a folded soft Absence adds no state to the RM, and its break becomes a loop that costs reward.
+    \item[Re-arming and folding] Two ways in which FARM handles a soft rule. A re-armed soft rule watches for the next break after each one, so every break costs again; a folded \soft{Absence} adds no state to the RM, and its break becomes a loop that costs reward.
     \item[Reward farming] An agent collecting reward again and again without doing the task, for example by going round a rewarding loop.
     \item[Reward Machine (RM)] A finite-state machine that reads which propositions hold at each step, moves between its states and pays a reward on each transition.
     \item[Rewarding loop] A cycle of transitions whose rewards add up to more than zero, so that an agent can collect reward by going round it without doing the task.
@@ -247,7 +252,7 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
     \item[Task] In the evaluation, a task of the benchmark, stored with the answers accepted for it, its rewordings and its scripted plans. A task trained again under a second setting counts as a task of its own.
     \item[Task schema] The clauses of a task with the propositions left open. Tasks of one schema get RMs of one shape, with the names exchanged.
     \item[Temperature] The setting of a language model that controls how random its output is. At zero, the model takes its most likely output at every step.
-    \item[Template] One of the eight fixed patterns of IBM nl2ltl, taken from Declare, such as Existence, Precedence or Absence. Each has a fixed LTLf formula in which only the propositions change.
+    \item[Template] One of the eight fixed patterns of IBM nl2ltl, taken from Declare, such as \tmpl{Existence}, \tmpl{Precedence} or \tmpl{Absence}. Each has a fixed LTLf formula in which only the propositions change.
     \item[Thinking level] How much a model reasons before it answers, from none to max. FARM uses max by default.
     \item[Well] The one rejecting state of an RM that FARM builds, which an RM may lack. Entering it ends the episode. An edge leads to it when a step breaks a hard clause or, in a task with a hard goal, leaves the task impossible to finish, and each such edge carries its own price.
 \end{description}
@@ -382,7 +387,7 @@ For every LTLf formula, such as these two, there is a deterministic finite autom
 
 On this basis, Camacho et al.~\cite{camacho2019ltl} bring LTLf to RL. They show that RMs can express reward specifications written in LTL, LTLf and other formal languages, translate a specification into an RM and combine several specifications with a product construction.\footnote{The product of two graphs has one state for each pair of states, one from each graph, and follows both graphs at once. At each step, each graph moves along its own edge, and the product moves to the pair of their new states.}
 
-LTL formulas can also be built from a catalogue of fixed patterns. For instance, \texttt{Declare} is a language to specify business processes declaratively. It defines a catalogue of templates, such as Existence, Response or Precedence, each with a meaning in LTL. Pesic and van der Aalst introduced it under the name ConDec \cite{pesic2006declarative}.
+LTL formulas can also be built from a catalogue of fixed patterns. For instance, \texttt{Declare} is a language to specify business processes declaratively. It defines a catalogue of templates, such as \tmpl{Existence}, \tmpl{Response} or \tmpl{Precedence}, each with a meaning in LTL. Pesic and van der Aalst introduced it under the name ConDec \cite{pesic2006declarative}.
 
 \subsection{Hard and soft constraints in planning}
 \label{sec:sota-preferences}
@@ -462,7 +467,7 @@ The one thing that can still vary is how the language model reads the task, so t
 \chapter{FARM}
 \label{chap:farm}
 % \section{Introduction and motivation}
-This chapter describes the process by which FARM (A Formal Approach to Reward Machine Generation) turns a task written in plain language into an RM. More implementation details, with the list of what FARM adds to the tools it builds on, are in Appendix~\ref{app:implementation}.
+This chapter describes the process by which FARM (A Formal Approach to Reward Machine Generation) turns a task written in plain language into an RM (Reward Machine). More implementation details are in Appendix~\ref{app:implementation}.
 % Each aim of Section~\ref{sec:proposal} rests on one tool:
 % \begin{itemize}
 %     \item A language model reads the task and the environment description, from which captures the whole task as the person states it, with its goal, the order of its steps, its rules and its preferences.
@@ -476,81 +481,82 @@ This chapter describes the process by which FARM (A Formal Approach to Reward Ma
 
 \section{Global overview of the pipeline}
 \label{sec:overview}
-FARM is a \textbf{framework for generating Reward Machines from natural-language tasks}, which extends from the existing tools and methodologies and is based on the approach used by ARM-FM. The framework consists of five main steps, which can be summarised as follows.
+FARM is a \textbf{framework for generating Reward Machines from natural-language tasks}, which extends from the existing tools and methodologies. The framework consists of four main steps, which can be summarised as follows.
 
 \begin{itemize}
-    \item \textbf{Step 1: task interpretation and formalisation.} A language model reads, understands and decomposes the task into a set of what are called \textit{clauses}. Clauses are short statements that express a single aspect of the task that must be satisfied, each with a hard or soft label. Since the ones used by FARM follow a predefined structure, they are a closed set, which is easy to translate each via mapping into a formal representation, in this case LTLf formulas.
-    \item \textbf{Step 2: formalisation to automata.} Each formula is compiled into an automaton (DFA), using a formal second-order method based on automata decision procedures. The resulting automaton accepts exactly, those traces that satisfy the corresponding formula.
-    \item \textbf{Step 3: the product.} Then, all the automata are combined into a single automaton, using the product construction, a standard method in automata theory that walks through the states of each automaton and combines them. The resulting product automaton accepts exactly those traces that satisfy all the formulas, and therefore all the clauses.
-    \item \textbf{Step 4: the post-process.} At this point, the product automaton is not yet a reliable reward machine. Thus, FARM applies a post-processing step where adds final states, simplifies parts of the resulting product, and assigns rewards on the transitions to ensure proper reward shaping. 
-    \item \textbf{Step 5: the critic.} Given that the first step of this pipeline relies on an LLM, a second reviews that the final RM does match the original task demanded. If it doesn't, the RM is rejected and the critic provides feedback so the generator of the first step can try again. This critic gets to judge the clauses more that the final RM, as those are what the first model has chosen.
+    \item \textbf{Step 1: task interpretation and formalisation.} To start, the Generator, a large language model, reads, understands and decomposes the task into a set of what are called \textit{clauses}. Clauses are short statements that express a single aspect of the task that must be satisfied, each labeled as 'mandatory' or 'preferable'. Since the ones used by FARM follow a predefined structure, they are a closed set, easy to convert via mapping into a formal representation, in this case LTLf formulas.
+    \item \textbf{Step 2: automata build.} Each formula is translated into an automaton (DFA), using a formal second-order method based on automata decision procedures. The resulting automaton of each formula accepts exactly, those secuences of events (propositions) that satisfy it. Then, the states of the DFAs are marked depending on how 'closes' to satisfy the task they are (open, done or failed). Finally all the automata are combined into a single automaton using the intersection operation, resulting in a single automaton that accepts exactly those traces that satisfy all the formulas, and therefore all the clauses.
+    \item \textbf{Step 3: RM refinement.} At this point, the intersection automaton is not yet a reward machine. Thus, FARM applies a post-processing step where adds final states, simplifies parts of the resulting intersection, and assigns rewards on the transitions to ensure proper reward shaping aligned with the task.
+    \item \textbf{Step 4: the critic.} Given that the first step of this pipeline relies on an LLM, a second reviews that the final RM does match the original task demanded. If it doesn't, the RM is rejected and the critic provides feedback so the generator of the first step can try again. This critic gets to judge the clauses more that the final RM, as those are what the first model has chosen.
 \end{itemize}
 
-To clarify further what FARM does in comparison to ARM-FM (Section~\ref{sec:sota-armfm}), it can be stated that out of the different innovations that ARM-FM introduced: LLM based RM machine generation, LLM based labeling function generation, RM state descrition and representation; FARM focuses on the first one, the generation of RMs from natural language tasks, and does not address the other three.
-
-
-Notice that Steps 2 to 4 form the \textbf{compiler}. They call no language model and read only the LTLf formulas and convert them into an RM. They form the deterministic part of the pipeline, therefore making the two language models of Steps 1 and 5 the only source of variability. 
+Notice that Steps 2 and 3 form the \textbf{compiler}. They call no language model and read only the LTLf formulas, converting them into an RM. They form the deterministic part of the pipeline, therefore making the two language models of Steps 1 and 4 the only source of variability. 
 
 
 % It does so in five steps: task interpretation and formalizaton (Step~1), that form is used to get its automata representation (Step~2), the automatas are combined into a single automaton i.e. the RM (Step~3), the post-process adjusts and verifies the RM (Step~4) and the critic gives a last review (Step~5). Figure~\ref{fig:pipeline} draws the pipeline.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[farm]
+\begin{tikzpicture}[farm, farm icon/.style={}]
 % Step 1: the language model and IBM's templates
-\node[farm llm, farm step=1.1]  (gen) at (0,0)     {Generator};
-\node[farm items]               (cl)  at (0,-1.25) {Clauses};
-\node[farm tool, farm step=1.2] (ibm) at (0,-2.5)  {IBM templates mapping};
-\node[farm items]               (ltl) at (0,-3.75) {LTLf formulas};
-% Steps 2 and 3: MONA and FL-AT
-\node[farm tool, farm step=2.1]   (mona) at (5,0)     {MONA};
+\node[farm llm, farm step=1.1]  (gen) at (0,-1.25) {Generator};
+\node[farm items]               (cl)  at (0,-2.5)  {Clauses};
+\node[farm tool, farm step=1.2] (ibm) at (0,-3.75) {IBM templates mapping};
+\node[farm items]               (ltl) at (0,-5)    {LTLf formulas};
+% Step 2: the automata build
+\node[farm tool, farm step=2.1] (mona) at (5,0)     {Formula translation\\(MONA)};
 \node[farm items]               (dfa)  at (5,-1.25) {DFAs};
-\node[farm tool, farm step=2.2]   (flat) at (5,-2.5)  {FL-A intersection of DFAs};
-\node[farm rm]                  (pm)   at (5,-3.75) {Intersection automaton};
-% Step 4: the main steps of FARM's post-process
-\node[farm tool] (hard)  at (10,0)     {Final states and the well};
-\node[farm tool] (merge) at (10,-1.25) {Simplification and merging};
+\node[farm tool, farm step=2.2] (prep) at (5,-2.5)  {Progress marking};
+\node[farm tool, farm step=2.3] (flat) at (5,-3.75) {Intersection of DFAs\\(FL-AT)};
+\node[farm rm]                  (pm)   at (5,-5)    {Intersection automaton};
+% Step 3: the RM generation
+\node[farm tool] (hard)  at (10,0)     {Outcome marking};
+\node[farm tool] (merge) at (10,-1.25) {RM simplification};
 \node[farm tool] (rew)   at (10,-2.5)  {Reward assignment};
-\node[farm rm]   (rm)    at (10,-3.75) {RM};
-% Step 5: the critic
-\node[farm llm, farm step=4] (crit) at (5,-5.6) {Critic};
-\node[farm final, text width=3cm] (out) at (5,-6.9) {Final RM};
+\node[farm tool] (check) at (10,-3.75) {RM validation};
+\node[farm rm]   (rm)    at (10,-5)    {RM};
+% Step 4: the critic
+\node[farm llm, farm step=4] (crit) at (5,-6.85) {Critic};
+\node[farm final, text width=3cm] (out) at (5,-8.15) {Final RM};
 % Inputs
-\node[farm text, text width=2.1cm, minimum height=7.5mm] (task) at (-1.25,1.55) {Task};
-\node[farm text, text width=2.1cm, minimum height=7.5mm] (env)  at (1.25,1.55)  {Environment description};
+\node[farm text, text width=2.1cm, minimum height=7.5mm] (task) at (-1.25,0.3) {Task};
+\node[farm text, text width=2.1cm, minimum height=7.5mm] (env)  at (1.25,0.3)  {Environment description};
 % Groups
 \begin{scope}[on background layer]
     \node[farm group, fit=(gen)(ltl)]    (g1) {};
     \node[farm group, fit=(mona)(pm)]    (g2) {};
     \node[farm group, fit=(hard)(rm)]    (g3) {};
 \end{scope}
-\node[farm title, above=0pt of g1.north] {IBM nl2ltl};
-\node[farm title, above=0pt of g2.north] (t2) {FL-AT};
-\node[farm title, above=0pt of g3.north] (t3) {FARM post-process};
-% The compiler: Steps 2 to 4
+\node[farm title, above=0pt of g1.north, xshift=2.2mm] (t1) {IBM nl2ltl};
+\node[farm title, above=0pt of g2.north, xshift=2.2mm] (t2) {Automata build};
+\node[farm title, above=0pt of g3.north, xshift=2.2mm] (t3) {RM refinement};
+% The number of each step, next to the title of its group
+\node[farm number, left=0pt of t1] {1};
+\node[farm number, left=0pt of t2] {2};
+\node[farm number, left=0pt of t3] {3};
+% The compiler: Steps 2 and 3
 \node[farm frame, fit=(g2)(g3)(t2)(t3)] (comp) {};
 \node[farm title, above=0pt of comp.north] {Compiler};
-\node[farm number] at (g3.north west) {3};
 % Flow
 \draw[farm flow] (task.south) -- (task.south |- gen.north);
 \draw[farm flow] (env.south)  -- (env.south |- gen.north);
 \draw[farm flow] (gen) -- (cl);   \draw[farm flow] (cl) -- (ibm);   \draw[farm flow] (ibm) -- (ltl);
-\draw[farm flow] (mona) -- (dfa); \draw[farm flow] (dfa) -- (flat); \draw[farm flow] (flat) -- (pm);
-\draw[farm flow] (hard) -- (merge); \draw[farm flow] (merge) -- (rew); \draw[farm flow] (rew) -- (rm);
-\draw[farm flow] (ltl.east) -- (2.5,-3.75) -- (2.5,0) -- (mona.west);
-\draw[farm flow] (pm.east)  -- (7.5,-3.75) -- (7.5,0) -- (hard.west);
+\draw[farm flow] (mona) -- (dfa); \draw[farm flow] (dfa) -- (prep); \draw[farm flow] (prep) -- (flat); \draw[farm flow] (flat) -- (pm);
+\draw[farm flow] (hard) -- (merge); \draw[farm flow] (merge) -- (rew); \draw[farm flow] (rew) -- (check); \draw[farm flow] (check) -- (rm);
+\draw[farm flow] (ltl.east) -- (2.5,-5) -- (2.5,0) -- (mona.west);
+\draw[farm flow] (pm.east)  -- (7.5,-5) -- (7.5,0) -- (hard.west);
 \draw[farm flow] (rm.south) |- (crit.east);
 \draw[farm flow] (crit) -- node[right] {Accepted} (out);
-\draw[farm flow, dashed] (crit.west) -- (-2.45,-5.6) node[pos=0.5, above] {Rejected: comments to the generator} |- (gen.west);
+\draw[farm flow, dashed] (crit.west) -- (-2.45,-6.85) node[pos=0.5, above] {Rejected: comments to the generator} |- (gen.west);
 % Legend
-\node[farm llm, text width=1.9cm, minimum height=7mm] at (-1.3,-8.2) {Large Language model};
-\node[farm tool, text width=1.9cm, minimum height=7mm] at (1.2,-8.2) {Deterministic step};
-\node[farm text, text width=1.9cm, minimum height=7mm] at (3.7,-8.2) {Text};
-\node[farm items, text width=1.9cm, minimum height=7mm] at (6.2,-8.2) {Per-clause output};
-\node[farm rm, text width=2.4cm, minimum height=9mm] at (8.7,-8.2) {Intermediate automaton or RM};
-\node[farm final, text width=1.9cm, minimum height=7mm] at (11.2,-8.2) {Final RM};
+\node[farm llm, text width=1.9cm, minimum height=7mm] at (-1.3,-9.45) {Large Language model};
+\node[farm tool, text width=1.9cm, minimum height=7mm] at (1.2,-9.45) {Deterministic step};
+\node[farm text, text width=1.9cm, minimum height=7mm] at (3.7,-9.45) {Text};
+\node[farm items, text width=1.9cm, minimum height=7mm] at (6.2,-9.45) {Per-clause output};
+\node[farm rm, text width=1.9cm, minimum height=7mm] at (8.7,-9.45) {Intermediate automaton};
+\node[farm final, text width=1.9cm, minimum height=7mm] at (11.2,-9.45) {Final RM};
 \end{tikzpicture}
-\caption[The FARM pipeline]{The FARM pipeline. Rectangles are processes and slanted boxes are data. The colours give the kind of each box as in the legend and a stack stands for one item per clause given at step 1.1.}
+\caption[The FARM pipeline]{The FARM pipeline. Rectangles are processes and slanted boxes are data. The colours give the kind of each box as in the legend and a stack stands for one item per clause}
 \label{fig:pipeline}
 \end{figure}
 
@@ -588,20 +594,27 @@ Notice that Steps 2 to 4 form the \textbf{compiler}. They call no language model
 
 \subsection{Running examples}
 \label{sec:running-examples}
-To make the process easy to follow, three tasks in the RL \env{DoorKey} environment used on the base paper (ARM-FM), run through the chapter as examples of what each step accomplishes. These are the tasks:
+To make the process easy to follow, three tasks in the RL \env{DoorKey} environment, run through the chapter as examples of what each step accomplishes. These are the tasks:
 \begin{itemize}
     \item \runex{Sequence}: \textit{Pick up the key, then open the door, then reach the goal.}
     \item \runex{Dropped key}: \textit{Reach the goal, and if you drop the key, pick it up right away.}
     \item \runex{Careful key}: \textit{Reach the goal, ideally without ever losing the key.}
 \end{itemize}
 
-The environment provides four events (that can be call propositions more formally): \texttt{has\_key}, \texttt{door\_open}, \texttt{at\_goal} and \texttt{key\_lost}. These events will be used by the Generator to convert each tasks into the corresponding clauses.
+The environment provides four events (that can be call propositions more formally): \texttt{has\_key}, \texttt{door\_open}, \texttt{at\_goal} and \texttt{key\_lost}. 
 
 Now, we present all the steps in more detail, and each ends with the part of the examples it needs. Appendix~\ref{app:running} gives the three RMs in full.
 
 \section{Step 1 · Task interpretation and formalisation}
 \label{sec:step1}
-In the first step a language model, the \textbf{generator}, is responsible for converting the natural-language task into a form that can be easily processed into a formal representation (Figure~\ref{fig:step1}). As is known in the literature, the more valuable context a model receives and the simpler its output is, the better it does its task. That is where the \textbf{clauses} and the \textbf{environment description} come into play.
+In the first step a language model, the \textbf{generator}, is responsible for converting the natural-language task into a form that can be easily processed into a formal representation (Figure~\ref{fig:step1}). To make it easier for the language model, and to be able to formalize its output, the following used: 
+\begin{itemize}
+    \item The task is given together with extra context, a description of the environment which tells what the agent can do and what can happen on it. 
+    \item Then, to simplify the model's job, the task is asked to be split into \textbf{clauses}, each a short statement (template) chosen from a given list, that expresses a single aspect of the task, plus its priority (if it must hold or is only preferred by the users). 
+\end{itemize}
+Because the statements are chosen from a predefined list, they can be easily mapped into its formal representation.
+
+% As is known in the literature, the more valuable context a model receives and the simpler its output is, the better it does its task. That is where the \textbf{clauses} and the \textbf{environment description} come into play.
 
 \begin{figure}[H]
 \centering
@@ -614,7 +627,7 @@ In the first step a language model, the \textbf{generator}, is responsible for c
 \node[font=\scriptsize\bfseries] (cltitle) at (6.2,0.66) {Clause};
 \node[field] (f1) at (6.2,0.24) {Template};
 \node[field] (f2) at (6.2,-0.2) {Propositions};
-\node[field] (f3) at (6.2,-0.64) {Hard or soft};
+\node[field] (f3) at (6.2,-0.64) {Priority};
 \begin{scope}[on background layer]
 \node[farm items, shape=rectangle, text width=, fit=(cltitle) (f1) (f2) (f3), inner sep=3pt] (cl) {};
 \end{scope}
@@ -630,219 +643,207 @@ In the first step a language model, the \textbf{generator}, is responsible for c
 \label{fig:step1}
 \end{figure}
 
-\subsection{IBM nl2ltl}
-Step 1 does not start from zero. It is built on nl2ltl (Natural Languago to LTLf) \cite{fuggitti2023nl2ltl}, a tool by IBM that already does this whole step on its own: it receives a sentence, a language model picks a template with the propositions that fill it, then the template get mapped to the LTLf formula. 
+\subsection{IBM NL2LTL}
+NL2LTL (\textbf{N}atural \textbf{L}anguage to \textbf{LTL}f) \cite{fuggitti2023nl2ltl} is a tool by IBM that already does almost this whole step on its own: it receives a sentence, a language model that we call the generator picks a template with the propositions that fill it, and then these get mapped to the LTLf formula. 
 
-Now, the tool does not include all the elements that are presented in the step 1. It limits the inpup of the model to a single sentence, not giving the model any context about the environment or the task. It also does not separate what parts of the task that hold from those that are only preferred, and it does not give the model all the templates that the very same tool defines.
+Some of the elements presented in Figure~\ref{fig:step1} are already present in nl2ltl, but not all of them. For instance, the 'instructions of the Generator', the 'Environment description', 'Priority' and some 'Templates' are missing or incomplete. On the next subsections we explain what they are, and how FARM adds the missing ones to nl2ltl to achieve the aims of this thesis.
 
-What these elements are, is presented in the next subsections, but what needs to be known here is that FARM builds on nl2ltl, and to acchive the aims of this thesis, it adds the missing elements to the tool. The rest of nl2ltl is kept, and Appendix~\ref{app:implementation} gives the details of how it is integrated into FARM.
+% Now, the tool does not include all the elements that are presented at \ref{fig:step1}. It limits the inpup of the model to a single sentence, not giving the model any context about the environment or the task. It also does not separate what parts of the task that hold from those that are only preferred, and it does not give the model all the templates that the very same tool defines.
 
-Now we present all the elements that are part of this tool.
+% What these elements are, is presented in the next subsections, but what needs to be known here is that FARM builds on nl2ltl, and to acchive the aims of this thesis, it adds the missing elements to the tool. The rest of nl2ltl is kept, and Appendix~\ref{app:implementation} gives the details of how it is integrated into FARM.
+
+% The generator also needs new instructions. FARM replaces the prompt of nl2ltl, the text that tells the model what to do, with its own. The new one explains what the clauses are, what the environment is and how to mark each clause as mandatory (hard) or only preferred (soft). Appendix~\ref{app:generator-prompt} describes it.
 
 \subsection{Clauses} 
-The clause are going to be the outputs of the generator, and as we mentioned, this simplify the task the model has to perform. Each clause is an object made of three fields: one of the eight \textbf{templates} presented below, taken from the \texttt{Declare} language (Section~\ref{sec:sota-ltl}); the \textbf{propositions} it applies to; and a \textbf{priority, hard or soft}. 
+The clause are the outputs of the generator, each a tuple made of three elements, \textbf{propositions}, a \textbf{template}, and a \textbf{priority}.
 
-The generator then chooses the clauses together with the propositions that describe best the task, and since the templates are fixed, each clause can be translated into an LTLf formula. 
-
-\paragraph{Priority.} The priority field is a label to define if that rule is mandatory (hard) or desirable (soft). This information is used by the post-process ([cite setp 4]), where it helps to assign the rewards on and compact the RM. 
-
-\noindent To show what a clause looks like, consider the following example: for the \runex{careful key}, the generator should write two clauses: 
-\begin{itemize}
-    \item \textbf{Template}: Existence(a), \textbf{Propositions}: [at\_goal], \textbf{Priority}: Hard 
-    $$\texttt{Existence}(\texttt{at\_goal}) \quad \texttt{hard}$$
-    \item \textbf{Template}: Absence(a), \textbf{Propositions}: [key\_lost], \textbf{Priority}: Soft 
-    $$\texttt{Absence}(\texttt{key\_lost}) \quad \texttt{soft}$$
-\end{itemize}
-The first is the mandatory one, and the second is the desirable one because of the word ``ideally'', while the lack of any mattice on the first one keeps it hard.
-
-\subsubsection{Goals and rules}
-To improve the post-processing of the RM, a difference between the types of the clauses is introduced now, \textbf{goal} and \textbf{rule}. 
+\noindent To show a clause looks like, consider the following example of the \runex{careful key} task \textit{Reach the goal, ideally without ever losing the key}. The generator should write two tuples:
 
 \begin{itemize}
-    \item \textbf{Goal}: A clause is a goal if it \textbf{asks for something to happen}
-    \item \textbf{Rule}: While a clause is a rule if it \textbf{only limits what may happen}. 
+    \item \textbf{Template}: \tmpl{Existence}($a$), \textbf{Propositions}: [at\_goal], \textbf{Priority}: Hard 
+    $$\tmpl{Existence}(\texttt{at\_goal}) \quad \texttt{hard}$$
+    \item \textbf{Template}: \tmpl{Absence}($a$), \textbf{Propositions}: [key\_lost], \textbf{Priority}: Soft 
+    $$\tmpl{Absence}(\texttt{key\_lost}) \quad \texttt{soft}$$
 \end{itemize}
-One test tells them apart. 
-\keyidea{After a step in which \textbf{nothing happens}, that is, no proposition or event holds, a goal is not satisfied yet, while a rule is.} 
 
-For example, two templates Existence and ExistenceTwo, are goals since by doing nothing, they cannot be satisfied. The other six templates are rules, Precedence included. They hold while nothing happens, and a later event may break them or make them wait for an answer. For example, if $b$ happens before $a$, Precedence$(a,b)$ is broken, but if nothing happens, it still holds. While for Existence$(a)$, if nothing happens, it will never be satisfied since it asks for $a$ to be true at least once.
+This would mean that \textit{at some point the event at\_goal must exists} and that \textit{if possible, the event key\_lost should not occur}. The first is mandatory, and the second is a desirable one because of the word ``ideally'', while the lack of any mattice on the first one keeps it hard.
 
-The compiler applies the test to the DFA of each clause, so it needs no list of templates. The difference shapes Step~4. Only a hard goal gives the RM a final state, and the RM pays the agent as it gets closer to that state.
- 
-\subsubsection{Templates}
+\subsubsection{Propositions}
+A proposition is how we call the events that happen in the environment. They represent a \textbf{high-level} view of the it, and give information of what is happening, going beyond the \textbf{low-level} actions the agent can take.
+
+For example, in the \env{DoorKey} environment, the agent can move in four directions, and interact with an element. Those are the low-level actions, while the propositions appear when something important happens. For instance, if the agent 'interacts' with the key, the proposition \texttt{has\_key} whould be emited, or if the agent moves and steps on the goal, the proposition \texttt{at\_goal} would be emitted
+
+\subsubsection{A priority}
+The priority is a label to define if that rule is mandatory (hard) or desirable (soft). While breaking a hard clause prevents the task from being completed, breaking a soft clause does not, though it results in a penalty. This it important because it allows the user to state a much broader task, without commiting to all of it. 
+
+It improves expresability, by both showing a preference for certain situations, and define others where things happend but the agent can still recover without failing the whole task. 
+
+
+
+\subsubsection{A template}
 \label{sec:templates}
-A template could be defined as a fixed pattern with holes, and the generator fills the holes with the propositions of the task. Table~\ref{tab:templates} lists the eight templates with what they mean, their LTLf definitions in IBM's library, and its last column gives the kind of each, goal or rule, which the next subsection explains.
+The templates are the core of the clauses, and they could be defined as a fixed pattern with holes that in this case, the generator fills with the propositions of the task. They state how the propositions are related and one template can have one or more gaps for propositions.
+
+These patterns are chosen from a list of eight predefined templates  taken from the \texttt{Declare} language (Section~\ref{sec:sota-ltl}). At Table~\ref{tab:templates} we show them all with is mapping to their formal (LTLf) representation. Its last column gives the kind of each, goal or rule, which the next subsection explains.
 
 \begin{table}[H]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{4.6cm}l@{}}
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}Xl@{}}
 \toprule
 \textbf{Template} & \textbf{LTLf} & \textbf{Reads as} & \textbf{Kind} \\ \midrule
-Existence$(a)$ & $\mathrm{F}\,a$ & $a$ happens at some point & goal \\
-ExistenceTwo$(a)$ & $\mathrm{F}\,(a \land \mathrm{X}\,\mathrm{F}\,a)$ & $a$ happens at least twice & goal \\
-Absence$(a)$ & $\neg\,\mathrm{F}\,a$ & $a$ never happens & rule \\
-RespondedExistence$(a,b)$ & $\mathrm{F}\,a \rightarrow \mathrm{F}\,b$ & if $a$ ever happens, $b$ happens too & rule \\
-Response$(a,b)$ & $\mathrm{G}\,(a \rightarrow \mathrm{F}\,b)$ & every $a$ is answered by $b$ at the same step or later & rule \\
-Precedence$(a,b)$ & $(\neg b\ \mathrm{U}\ a) \lor \mathrm{G}\,\neg b$ & $b$ cannot happen before $a$ & rule \\
-ChainResponse$(a,b)$ & $\mathrm{G}\,(a \rightarrow \mathrm{X}\,b)$ & every $a$ is followed by $b$ at the next step & rule \\
-NotCoExistence$(a,b)$ & $\mathrm{F}\,a \rightarrow \neg\,\mathrm{F}\,b$ & if $a$ ever happens, $b$ never does & rule \\ \bottomrule
-\end{tabular}
+\tmpl{Existence}$(a)$ & $\mathrm{F}\,a$ & $a$ happens at some point & goal \\
+\tmpl{ExistenceTwo}$(a)$ & $\mathrm{F}\,(a \land \mathrm{X}\,\mathrm{F}\,a)$ & $a$ happens at least twice & goal \\
+\tmpl{Absence}$(a)$ & $\neg\,\mathrm{F}\,a$ & $a$ never happens & rule \\
+\tmpl{RespondedExistence}$(a,b)$ & $\mathrm{F}\,a \rightarrow \mathrm{F}\,b$ & if $a$ ever happens, $b$ happens too & rule \\
+\tmpl{Response}$(a,b)$ & $\mathrm{G}\,(a \rightarrow \mathrm{F}\,b)$ & every $a$ is answered by $b$ at the same step or later & rule \\
+\tmpl{Precedence}$(a,b)$ & $(\neg b\ \mathrm{U}\ a) \lor \mathrm{G}\,\neg b$ & $b$ cannot happen before $a$ & rule \\
+\tmpl{ChainResponse}$(a,b)$ & $\mathrm{G}\,(a \rightarrow \mathrm{X}\,b)$ & every $a$ is followed by $b$ at the next step & rule \\
+\tmpl{NotCoExistence}$(a,b)$ & $\mathrm{F}\,a \rightarrow \neg\,\mathrm{F}\,b$ & if $a$ ever happens, $b$ never does & rule \\ \bottomrule
+\end{tabularx}
 \caption{The eight Declare templates of IBM nl2ltl with their LTLf definition and kind.}
 \label{tab:templates}
 \end{table}
 
-The formulas use four operators (Section~\ref{sec:sota-ltl}): $\textbf{F}\,a$ means that $a$ holds at some step from now on, $\textbf{G}\,a$ that $a$ holds at every step from now on, $\textbf{X}\,a$ that $a$ holds at the next step, and $a\ \textbf{U}\ b$ that $b$ holds at some step and $a$ holds at every step before it.
+\keyidea{As its lack on the table shows, the priority never changes the formula. They remain the same for both kinds, and is the refinement of \ref{sec:step4} that makes the difference between hard and soft.}
 
-Response and Precedence are easy to confuse, and both allow the same step. Response$(a,b)$ lets $b$ appear without $a$, but \textbf{after} an $a$ a $b$ must follow, at the same step or later. Precedence$(a,b)$ lets $a$ appear without $b$, but a $b$ needs an $a$ \textbf{before} it or at the same step.
-
-
-
-\subsubsection{Hard and soft clauses}
-Each clause carries a \textbf{priority that the model chooses for that clause alone}. Clauses are hard by default. The model marks a clause soft only when the task uses a preference cue such as ``if possible'', ``ideally'' or ``try to'', and the cue covers the phrase it qualifies, not the whole sentence or the task. 
-
-The priority never changes the formula. A hard clause must hold for the task to be completed. A soft clause is a preference. Breaking it costs reward but never prevents finishing (Step~4). IBM's templates have no such notion, since \textit{never touch the lava} and \textit{if possible, never touch the lava} are the same Absence clause, so the priority has to come from the prompt. For FARM, the first would be a hard Absence and the second a soft one.
-
-
-
-\subsection{Environment description} 
-For the model to understand properly the task, it needs to know the environment in which the task will be executed. For this, the generator gets in its intup a Markdown description of the RL environment in which the tasks will be executed. The file is written once for each environment, in plain words and with no code, so any task can use it at Appendix~\ref{app:env-description} a real one in full. The file is composed of the following parts:
-
+\paragraph{LTLf.} To give a small hint about how the formulas work, we briefly explain the meaning of each of the four operators they use (Section~\ref{sec:sota-ltl}): 
 \begin{itemize}
-    \item \textbf{Environment.} What the environment contains, what the agent can do in it (the actions), and how it is structured.
-    \item \textbf{Objective and episode boundary.} The goal of the environment, endings of the episodes (good, bad and neutral), when the environment gives its reward and the how long the agent will be acting (step limit). Note that this 'goal' not be included in the task's or be different because of the user's preferences.
-    \item \textbf{Propositions.} The list of proposition names, with one line of description each. The clauses take their propositions from this list.
-    \item \textbf{Proposition semantics.} For each proposition, the exact condition under which it is true and its kind, that is: whether it holds for a single step, while a state lasts, or from then on until the episode ends.
-    \item \textbf{Proposition constraints.} The facts of the environment that limit what can happen, such as a proposition that cannot become true before another, or two that never hold together.
-    \item \textbf{What the agent can and cannot do.} The actions the agent can take, what each one needs to work, and what the agent can never do, such as walking through a closed door.
-    \item \textbf{Example trace.} One real solved episode, step by step, with the propositions that change at each step.
-    \item \textbf{Example tasks.} A few short tasks in natural language that could be done in the environment.
+    \item $\textbf{F}\,a\quad$ means that $a$ holds at some step from now on in the future, 
+    \item $\textbf{G}\,a\quad$ that $a$ holds at every step from now on, 
+    \item $\textbf{X}\,a\quad$ that $a$ holds at the very next step,  
+    \item $a\ \textbf{U}\ b\quad$ that $b$ holds at some step and $a$ holds at every step before it.
 \end{itemize}
 
-Note that no RM is mention, nor any code reference or implementation detail. The environment description is a plain-language document that any person can read and understand. These sections are selected with no other criteria of what is usually found on the public RL environments online.
+\tmpl{Response} and \tmpl{Precedence} are easy to confuse, and both allow the same step. \tmpl{Response}$(a,b)$ lets $b$ appear without $a$, but \textbf{after} an $a$ a $b$ must follow, at the same step or later. \tmpl{Precedence}$(a,b)$ lets $a$ appear without $b$, but a $b$ needs an $a$ \textbf{before} it or at the same step.
 
 
-\subsection{The generator instructions}
-\label{tab:ibm-prompt}
-
-IT HAS TO UNDERSTAND THE TIME AND ORDER OF THE TASK, THE IMPORTANCE OF EACH CLAUSE, AND THE KIND OF EACH CLAUSE.
-
-The LLM is a general purpose model, so it needs instructions to know what job it has to do. These are two texts, the \textbf{system prompts} and the \textbf{user prompt}. 
-
-The first are the general instructions that tell the model about what its work is, how to do it, what is it going to get on each run, and some examples. Then, the user prompt is the specific instructions for a single run, which include the task and the environment description.
-
-IBM's default prompt is a list with just a few examples that does not offer all we need. The tool also defines parts that it does not use (the templates presented later),but no definitions and no description of the environment. 
+\subsubsection{Goals and rules}
+As the priority, to improve the refinement (Step~\ref{sec:step4}) of the RM, a difference between the types of the template is introduced, \textbf{goal} and \textbf{rule}. 
 
 \begin{itemize}
-    \item The meaning, kind and formula of each template;
-    \item A table from typical wording to template;
-    \item Worked examples;
-    \item The instructions for hard and soft;
-    \item The \textbf{environment description} in Markdown;
-    \item The \textbf{task};
-    \item On a retry, the comments of the critic.
+    \item \textbf{Goal}: A template is a goal if it \textbf{asks for something to happen}
+    \item \textbf{Rule}: While a template is a rule if it \textbf{only limits what may happen}. 
 \end{itemize}
+One test tells them apart. After a step in which \textbf{nothing happens}, that is, no proposition or event holds, a goal will cannot be satisfied, while a rule is.
 
-The propositions come from the environment description, so the same LLM prompt serves any environment.
-    
-Three instructions shape the answer. 
-\begin{enumerate}
-    \item Every step the task asks for needs a goal of its own, a hard Existence. A rule holds while nothing happens, so without a goal nothing makes the agent take the step. Only a step that a hard Precedence already puts before a later step needs none, because the Precedence makes it come first. A task with a single step therefore gets one goal, and an ordered task gets one for its last step.
-    \item When the task states an order, the order stays as a Precedence even if the environment already forces it, so the RM follows the instruction and not one layout of the environment.
-    \item When the task states no order, none is added. Appendix~\ref{app:implementation} gives the prompt text and the form of an ordered task.
-\end{enumerate}
+For example, two templates \tmpl{Existence}, is a goals since by doing nothing, they cannot be satisfied, while other six templates can. They hold while nothing happens, so for example, if $b$ happens before $a$, \tmpl{Precedence}$(a,b)$ is broken, but if nothing happens, it still holds. While for \tmpl{Existence}$(a)$, if nothing happens, it will never be satisfied since it asks for $a$ to be true at least once.
 
-\subsection{Task schemas}
-\label{sec:task-schemas}
-The compiler reads three things of each clause: its template, its priority and the slot each proposition fills. It never reads what a proposition means. Two tasks whose clauses differ only in their propositions therefore get the same RM, with the names exchanged. The clauses with the propositions left open form a \textbf{task schema}.
+\subsection{Generator instructions \& Environment description} 
+As we said, the generator is the langguage model responsible for reading the task and conrverting it into clauses. To do this, it must \textbf{understand} the task and \textbf{decompose} it on prime statements using the templates, while maintaining its meaning and the \textbf{temporal relations} between them.
 
-Table~\ref{tab:schemas} gives two tasks of the schema of the \runex{sequence} example: \textit{gather wood, then stone, then iron} and \textit{attend the client, prepare the order, then serve it}. Both are a hard Existence of the last step and one hard Precedence for each pair of consecutive steps, so both would get the \runex{sequence} RM of Listing~\ref{lst:farm-example1} with the propositions renamed.
+For the generator to do the job properly, it needs to know what it is going to recieve, what it has to output, and how to do it. Thus, the instructions (the system prompt [cite this on the glosary]) tell the model about the tasks, the environments, what a clause is, what the templates are, the propositions, how to mark each clause as hard or soft and examples of general tasks with their clauses. The instructions are written once and for all, and they are the \textbf{same for every task and environment}. [github link to the instructions markdown file] gives the full text of the instructions.
 
-\begin{table}[H]
-\centering
-\footnotesize
-\renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
-\toprule
-\textbf{Schema clause} & \textbf{Gather wood, then stone, then iron} & \textbf{Attend the client, prepare the order, then serve it} \\ \midrule
-Existence$(c)$ & Existence(\texttt{has\_iron}) \newline $\mathrm{F}\,\texttt{has\_iron}$ & Existence(\texttt{served}) \newline $\mathrm{F}\,\texttt{served}$ \\
-Precedence$(a,b)$ & Precedence(\texttt{has\_wood}, \texttt{has\_stone}) \newline $(\neg\texttt{has\_stone}\ \mathrm{U}\ \texttt{has\_wood}) \lor \mathrm{G}\,\neg\texttt{has\_stone}$ & Precedence(\texttt{attended}, \texttt{prepared}) \newline $(\neg\texttt{prepared}\ \mathrm{U}\ \texttt{attended}) \lor \mathrm{G}\,\neg\texttt{prepared}$ \\
-Precedence$(b,c)$ & Precedence(\texttt{has\_stone}, \texttt{has\_iron}) \newline $(\neg\texttt{has\_iron}\ \mathrm{U}\ \texttt{has\_stone}) \lor \mathrm{G}\,\neg\texttt{has\_iron}$ & Precedence(\texttt{prepared}, \texttt{served}) \newline $(\neg\texttt{served}\ \mathrm{U}\ \texttt{prepared}) \lor \mathrm{G}\,\neg\texttt{served}$ \\ \bottomrule
-\end{tabularx}
-\caption{Two tasks of one schema. All clauses are hard. The propositions are illustrative.}
-\label{tab:schemas}
-\end{table}
+When it knows what to do and with which elements, on each run the model needs \textbf{more context to understand properly the task}. To do so, we provide it (on the user prompt [cite this on the glosary]) with a Markdown description of the RL environment together with the tasks itself. The file is written \textbf{once for each environment}, in plain words and with no code, so any task can use it. At Appendix~\ref{app:env-description} a real one can be found, next to the which parts it is composed of. In essence they decribe what can happend, how, who or what provoques it and how it affects the agent.
 
-The priority belongs to the schema. The \runex{careful-key} task with a hard Absence instead of a soft one gives a different RM. With a soft clause, the price of a hard break also depends on the step limit, the discount and the number of soft rules that can break in one step (Section~\ref{sec:well-charge}), so two such tasks share an RM only under the same settings. In every case, two tasks of the same shape share an RM only when the generator gives them the same clauses.
+% \subsection{Task schemas}
+% \label{sec:task-schemas}
+% The compiler reads three things of each clause: its template, its priority and the slot each proposition fills. It never reads what a proposition means. Two tasks whose clauses differ only in their propositions therefore get the same RM, with the names exchanged. The clauses with the propositions left open form a \textbf{task schema}.
+
+% Table~\ref{tab:schemas} gives two tasks of the schema of the \runex{sequence} example: \textit{gather wood, then stone, then iron} and \textit{attend the client, prepare the order, then serve it}. Both are a \hard{Existence} of the last step and one \hard{Precedence} for each pair of consecutive steps, so both would get the \runex{sequence} RM of Listing~\ref{lst:farm-example1} with the propositions renamed.
+
+% \begin{table}[H]
+% \centering
+% \footnotesize
+% \renewcommand{\arraystretch}{1.2}
+% \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+% \toprule
+% \textbf{Schema clause} & \textbf{Gather wood, then stone, then iron} & \textbf{Attend the client, prepare the order, then serve it} \\ \midrule
+% \tmpl{Existence}$(c)$ & \tmpl{Existence}(\texttt{has\_iron}) \newline $\mathrm{F}\,\texttt{has\_iron}$ & \tmpl{Existence}(\texttt{served}) \newline $\mathrm{F}\,\texttt{served}$ \\
+% \tmpl{Precedence}$(a,b)$ & \tmpl{Precedence}(\texttt{has\_wood}, \texttt{has\_stone}) \newline $(\neg\texttt{has\_stone}\ \mathrm{U}\ \texttt{has\_wood}) \lor \mathrm{G}\,\neg\texttt{has\_stone}$ & \tmpl{Precedence}(\texttt{attended}, \texttt{prepared}) \newline $(\neg\texttt{prepared}\ \mathrm{U}\ \texttt{attended}) \lor \mathrm{G}\,\neg\texttt{prepared}$ \\
+% \tmpl{Precedence}$(b,c)$ & \tmpl{Precedence}(\texttt{has\_stone}, \texttt{has\_iron}) \newline $(\neg\texttt{has\_iron}\ \mathrm{U}\ \texttt{has\_stone}) \lor \mathrm{G}\,\neg\texttt{has\_iron}$ & \tmpl{Precedence}(\texttt{prepared}, \texttt{served}) \newline $(\neg\texttt{served}\ \mathrm{U}\ \texttt{prepared}) \lor \mathrm{G}\,\neg\texttt{served}$ \\ \bottomrule
+% \end{tabularx}
+% \caption{Two tasks of one schema. All clauses are hard. The propositions are illustrative.}
+% \label{tab:schemas}
+% \end{table}
+
+% The priority belongs to the schema. The \runex{careful-key} task with a \hard{Absence} instead of a soft one gives a different RM. With a soft clause, the price of a hard break also depends on the step limit, the discount and the number of soft rules that can break in one step (Section~\ref{sec:well-charge}), so two such tasks share an RM only under the same settings. In every case, two tasks of the same shape share an RM only when the generator gives them the same clauses.
 
 \subsection{Running examples: from task to formulas}
 \label{sec:run-step1}
-Table~\ref{tab:running} gives the clauses that the generator chose for each running example and the LTLf formula that the template of each clause wrote. The \runex{sequence} becomes a hard Existence of its last step and two hard Precedence rules, one for each pair of consecutive steps, and, because the last Existence is hard, the order makes the first two steps happen too. The \runex{dropped key} joins the goal with a ChainResponse rule, the template for ``right away''. In the \runex{careful key} the word ``ideally'' makes the Absence of a lost key soft, and its formula is the same as that of a hard Absence.
+Table~\ref{tab:running} gives the clauses that the generator chose for each running example, together with the LTLf formula that the template of each clause mapps to acording to IBM NL2LTL. 
 
 \begin{table}[H]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xl@{}}
 \toprule
 \textbf{Clauses} & \textbf{LTLf} \\ \midrule
 \multicolumn{2}{@{}l@{}}{\runex{Sequence}: \textit{Pick up the key, then open the door, then reach the goal}} \\
-Existence(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
-Precedence(\texttt{has\_key}, \texttt{door\_open}) & $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$ \\
-Precedence(\texttt{door\_open}, \texttt{at\_goal}) & $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$ \\ \addlinespace
+\tmpl{Existence}(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
+\tmpl{Precedence}(\texttt{has\_key}, \texttt{door\_open}) & $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$ \\
+\tmpl{Precedence}(\texttt{door\_open}, \texttt{at\_goal}) & $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$ \\ \addlinespace
 \multicolumn{2}{@{}l@{}}{\runex{Dropped key}: \textit{Reach the goal, and if you drop the key, pick it up right away}} \\
-Existence(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
-ChainResponse(\texttt{key\_lost}, \texttt{has\_key}) & $\mathrm{G}\,(\texttt{key\_lost} \rightarrow \mathrm{X}\,\texttt{has\_key})$ \\ \addlinespace
+\tmpl{Existence}(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
+\tmpl{ChainResponse}(\texttt{key\_lost}, \texttt{has\_key}) & $\mathrm{G}\,(\texttt{key\_lost} \rightarrow \mathrm{X}\,\texttt{has\_key})$ \\ \addlinespace
 \multicolumn{2}{@{}l@{}}{\runex{Careful key}: \textit{Reach the goal, ideally without ever losing the key}} \\
-Existence(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
-Absence(\texttt{key\_lost}), soft & $\neg\,\mathrm{F}\,\texttt{key\_lost}$ \\ \bottomrule
+\tmpl{Existence}(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\
+\tmpl{Absence}(\texttt{key\_lost}), soft & $\neg\,\mathrm{F}\,\texttt{key\_lost}$ \\ \bottomrule
 \end{tabularx}
 \caption[Clauses and LTLf formulas of the running examples]{The clauses and LTLf formulas of the running examples after Step~1. All clauses are hard unless marked soft.}
 \label{tab:running}
 \end{table}
 
-\section{Step 2 · LTLf to DFA}
-\label{sec:step2}
-The second step, the first of the compiler, turns the LTLf formula of every clause into a deterministic finite automaton (DFA) that accepts exactly the traces satisfying it (Section~\ref{sec:sota-ltl}). FL-AT translates the formula for MONA, and MONA returns the automaton (Figure~\ref{fig:step2}).
+The \runex{sequence} becomes a \hard{Existence} for its last step and two \hard{Precedence} rules, one for each pair of consecutive steps, and, because the last \tmpl{Existence} is hard, the order makes the first two steps happen too. Next, for the \runex{dropped key} joins the goal with a \tmpl{ChainResponse} rule, the template for ``right away''. An last,  as showe before, in the \runex{careful key}, the word ``ideally'' makes the \tmpl{Absence} of a lost key soft, and its formula is the same as that of a \hard{Absence}.
+
+
+\section{Step 2 · Automata build}
+The second step, the first of the compiler, builds the automata in three parts. Step~2.1 turns the LTLf formula of every clause into an automaton, and Step~2.2 marks on each automaton where its clause stands (Figure~\ref{fig:step2}). Step~2.3 then combines them into one (Section~\ref{sec:step3}).
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[farm, node distance=7mm]
-\node[farm items, text width=1.8cm] (ltl) {LTLf formula};
-\node[farm tool, farm step=2, text width=2cm, right=of ltl] (mona) {MONA};
-\node[farm items, text width=1.8cm, right=of mona] (dfa) {DFA};
+\begin{tikzpicture}[farm]
+\node[farm items, text width=1.6cm]               (ltl)  at (0,0)    {LTLf\\formulas};
+\node[farm tool, farm step=2.1, text width=2.8cm] (mona) at (2.9,0)  {Formula translation\\(MONA)};
+\node[farm items, text width=1.1cm]               (dfa)  at (5.55,0) {DFAs};
+\node[farm tool, text width=1.6cm]                (lab)  at (7.8,0)  {State\\tagging};
+\node[farm tool, text width=1.6cm]                (prep) at (10.0,0) {Edge\\insertion};
+\node[farm items, text width=1.5cm]               (out)  at (12.5,0) {Marked\\DFAs};
 \draw[farm flow] (ltl) -- (mona);
 \draw[farm flow] (mona) -- (dfa);
+\draw[farm flow] (dfa) -- (lab);
+\draw[farm flow] (lab) -- (prep);
+\draw[farm flow] (prep) -- (out);
+\begin{scope}[on background layer]
+    \node[farm group, inner sep=6pt, fit=(lab)(prep)] (g22) {};
+\end{scope}
+\node[farm title, above=0pt of g22.north, xshift=2.2mm] (t22) {Progress marking};
+\node[farm number, left=0pt of t22] {2.2};
 \end{tikzpicture}
-\caption[Step 2 of FARM]{Step 2. Each LTLf formula becomes one DFA.}
+\caption[Steps 2.1 and 2.2 of FARM]{Steps 2.1 and 2.2. Each LTLf formula becomes one DFA, every state of the DFA gets a label, and the DFA of a soft rule gets new edges.}
 \label{fig:step2}
 \end{figure}
 
-\subsection{FL-AT and MONA}
+\subsection{Step 2.1 · Formula translation}
+\label{sec:step2}
+Step~2.1, the first part of the compiler, turns the LTLf formula of every clause into a deterministic finite automaton (DFA) that accepts exactly the traces satisfying it (Section~\ref{sec:sota-ltl}). FL-AT translates the formula for MONA, and MONA returns the automaton (Figure~\ref{fig:step2}).
+
+\subsubsection{FL-AT and MONA}
 FL-AT, the Formal Language--Automaton Transmogrifier \cite{transmogrifier2020}, writes each LTLf formula in monadic second-order logic over finite strings, the input language of MONA. In that encoding a temporal operator becomes a quantifier over the positions of the trace, and a proposition becomes the set of positions where it holds. MONA \cite{henriksen1995mona} decides a formula of this logic by building the smallest DFA for it. Such a DFA always exists, because the formulas of this logic describe exactly the regular languages (the Büchi--Elgot--Trakhtenbrot theorem \cite{buchi1960weak,elgot1961decision,trakhtenbrot1966finite}).
 
-FL-AT runs MONA as a separate process and reads back the automaton that MONA prints: its initial state, its accepting states and its transitions, each with a guard over the propositions. The reading is strict, and a malformed automaton stops the build (Appendix~\ref{app:implementation}). FARM changes two things in FL-AT, which now drops MONA's first state when that state is redundant (see next at Section~\ref{sec:redundant}) and returns, for every state of the product built in Step~3, the clause states it combines.
+FL-AT runs MONA as a separate process and reads back the automaton that MONA prints: its initial state, its accepting states and its transitions, each with a guard over the propositions. The reading is strict, and a malformed automaton stops the build (Appendix~\ref{app:implementation}). FARM changes two things in FL-AT, which now drops MONA's first state when that state is redundant (see next) and returns, for every state of the intersection built in Step~2.3, the clause states it combines.
 
-\subsection{Redundant states in MONA's automata}
+\subsubsection{Redundant states in MONA's automata}
 \label{sec:redundant}
-MONA returns the smallest automaton for each formula, but two of its states do no work in an RM. Figure~\ref{fig:mona-stages} in Appendix~\ref{app:mona} shows both for the clause Absence(\texttt{key\_lost}), $\neg\,\mathrm{F}\,\texttt{key\_lost}$, but they are described here.
+MONA returns the smallest automaton for each formula, but two of its states do no work in an RM. Figure~\ref{fig:mona-stages} in Appendix~\ref{app:mona} shows both for the clause \tmpl{Absence}(\texttt{key\_lost}), $\neg\,\mathrm{F}\,\texttt{key\_lost}$, but they are described here.
 
 \paragraph{A pass-through first state.} MONA's automaton can begin with a state that every input leaves for the same next state. In panel~(a), S0 moves to S1 whatever happens. FARM removes such a state and starts the automaton at its successor, which gives panel~(b). To be safe, it removes the state only when it is not accepting, has one successor, is never entered again and has transitions that cover every input exactly once. Otherwise the automaton stays as MONA made it.
 
-\paragraph{A start for a trace with no steps.} In a rule clause, MONA keeps a separate start for the moment before the first step. In panel~(b), S1 is that start. It moves exactly like S2, the state that a step without \texttt{key\_lost} leads to, and differs from S2 only in that it does not accept, because the automaton does not accept a trace with no steps. An episode always has at least one step, so the difference never matters, and Step~4 merges S1 into S2 (Section~\ref{sec:start-merge}), which gives panel~(c).
+\paragraph{A start for a trace with no steps.} In a rule clause, MONA keeps a separate start for the moment before the first step. In panel~(b), S1 is that start. It moves exactly like S2, the state that a step without \texttt{key\_lost} leads to, and differs from S2 only in that it does not accept, because the automaton does not accept a trace with no steps. An episode always has at least one step, so the difference never matters, and Step~3 merges S1 into S2 (Section~\ref{sec:start-merge}), which gives panel~(c).
 
-\subsection{Running examples: from formulas to DFAs}
+\subsubsection{Running examples: from formulas to DFAs}
 \label{sec:run-step2}
 The three running examples have seven clauses but only four templates, and clauses of the same template give automata of the same shape. Figure~\ref{fig:run-dfas} therefore draws one automaton per template. 
 
-A double circle marks an accepting state, where the clause holds for the steps taken so far. A state whose only edge is a loop marked $\top$, which stands for any input, is never left, so the clause is met or broken there for good. S1 is always the start. In panels~(b) to~(d) it is the ``no step yet'' start of Section~\ref{sec:redundant}, which moves like S2, so these three can be read from S2.
+A double circle marks an accepting state, where the clause holds for the steps taken so far. A state whose only edge is a loop marked $\top$, which stands for any input, is never left, so the clause is met or broken there for good. S1 is always the start. In panels~(b) to~(d) it is the ``no step yet'' start described above, which moves like S2, so these three can be read from S2.
 
 \begin{itemize}
-    \item \textbf{Existence, panel~(a).} The automaton waits in S1 until the agent is at the goal. It then moves to S2 and stays there, with the clause met for good.
-    \item \textbf{Absence, panel~(b).} The automaton stays in S2 while the key is kept. The first loss of the key sends it to S3, where the clause is broken for good.
-    \item \textbf{Precedence, panel~(c).} The automaton stays in S2 while the agent has neither picked up the key nor opened the door. Picking up the key sends it to S3, where the clause is met for good, whatever happens to the door afterwards. Opening the door without the key sends it to S4, where the clause is broken for good.
-    \item \textbf{ChainResponse, panel~(d).} The automaton stays in S2 while the key is not lost. A lost key sends it to S3, where the key must be back at the next step. With the key back it returns to S2. Otherwise it falls to S4, where the clause is broken for good.
+    \item \textbf{\tmpl{Existence}, panel~(a).} The automaton waits in S1 until the agent is at the goal. It then moves to S2 and stays there, with the clause met for good.
+    \item \textbf{\tmpl{Absence}, panel~(b).} The automaton stays in S2 while the key is kept. The first loss of the key sends it to S3, where the clause is broken for good.
+    \item \textbf{\tmpl{Precedence}, panel~(c).} The automaton stays in S2 while the agent has neither picked up the key nor opened the door. Picking up the key sends it to S3, where the clause is met for good, whatever happens to the door afterwards. Opening the door without the key sends it to S4, where the clause is broken for good.
+    \item \textbf{\tmpl{ChainResponse}, panel~(d).} The automaton stays in S2 while the key is not lost. A lost key sends it to S3, where the key must be back at the next step. With the key back it returns to S2. Otherwise it falls to S4, where the clause is broken for good.
 \end{itemize}
 
 \begin{figure}[H]
@@ -852,14 +853,14 @@ A double circle marks an accepting state, where the clause holds for the steps t
     \begin{tikzpicture}[farm graph]
     \input{images/farm/dfa-ex2-c1}
     \end{tikzpicture}
-    \caption{Existence(\texttt{at\_goal})}
+    \caption{\tmpl{Existence}(\texttt{at\_goal})}
 \end{subfigure}\hfill
 \begin{subfigure}[b]{0.49\textwidth}
     \centering
     \begin{tikzpicture}[farm graph]
     \input{images/farm/dfa-ex3-c2}
     \end{tikzpicture}
-    \caption{Absence(\texttt{key\_lost})}
+    \caption{\tmpl{Absence}(\texttt{key\_lost})}
 \end{subfigure}
 
 \vspace{4mm}
@@ -879,52 +880,69 @@ A double circle marks an accepting state, where the clause holds for the steps t
     \path[->] (S3) edge[loop above] node[above, align=center, font=\scriptsize, fill=white, inner sep=1pt] {$\top$} (S3);
     \path[->] (S4) edge[loop below] node[below, align=center, font=\scriptsize, fill=white, inner sep=1pt] {$\top$} (S4);
     \end{tikzpicture}
-    \caption{Precedence(\texttt{has\_key}, \texttt{door\_open})}
+    \caption{\tmpl{Precedence}(\texttt{has\_key}, \texttt{door\_open})}
 \end{subfigure}\hfill
 \begin{subfigure}[b]{0.49\textwidth}
     \centering
     \begin{tikzpicture}[farm graph]
     \input{images/farm/dfa-ex2-c2}
     \end{tikzpicture}
-    \caption{ChainResponse(\texttt{key\_lost}, \texttt{has\_key})}
+    \caption{\tmpl{ChainResponse}(\texttt{key\_lost}, \texttt{has\_key})}
 \end{subfigure}
-\caption[DFAs of the running examples]{The DFAs of the four templates of the running examples after Step~2, with MONA's first state already dropped.}
+\caption[DFAs of the running examples]{The DFAs of the four templates of the running examples after Step~2.1, with MONA's first state already dropped.}
 \label{fig:run-dfas}
 \end{figure}
 
-\section{Step 3 · Multiply DFAs into one automaton}
+\subsection{Step 2.2 · Progress marking}
+\label{sec:step22}
+Before the intersection, FARM marks on each DFA where its clause stands (Figure~\ref{fig:step2}). It gives every state a label, and it changes the edges in the DFA of a soft rule so that every new break of the rule can be penalised. FL-AT then intersects these DFAs (Step~2.3).
+
+\subsubsection{State tagging}
+Every state of a clause DFA gets one of three labels. It is \textbf{satisfied} when the DFA accepts there, that is, when the trace so far meets the clause. It is \textbf{pending} when the DFA does not accept yet but can still reach an accepting state, and \textbf{violated} when it can no longer reach one. The labels are exact, computed by reachability on the DFA of each clause, and since each state of the intersection (Step~2.3) records where every clause automaton is, it knows the label of each of its clauses.
+
+\subsubsection{Edge insertion}
+\label{sec:recurrent}
+An LTLf formula gives one verdict per trace, so a broken soft rule would be penalised \textbf{only once} per episode however often it is broken again. FARM \textbf{re-arms} a soft rule instead: 
+
+\keyidea{The violated state of its DFA drops its own edges and takes those of the start, so the rule watches for the next break, and every new break is penalised again.} 
+
+This only applies to the four templates whose DFA has a violated state: \tmpl{Absence}, \tmpl{Precedence}, \tmpl{ChainResponse} and \tmpl{NotCoExistence}. The other four, \tmpl{Existence}, \tmpl{ExistenceTwo}, \tmpl{RespondedExistence} and \tmpl{Response}, have no violated state, but a soft one still moves progress while it is pending. For example, the event that sets off a \soft{Response} can cost $-1$ at once and its answer pay the $+1$ back, and finishing with the clause still pending costs $-5$.
+
+To accomplish this, FARM uses no table of template conversions. It computes reachability on the DFA, a deterministic process. This means that the affected templates are not hard-coded, and any new templates added by other developers would be processed automatically by the same algorithm.
+
+\section{Step 2.3 · Intersection of DFAs}
 \label{sec:step3}
-Still inside the compiler, the third step combines the automata of all clauses into one (Figure~\ref{fig:step3}). FL-AT builds their synchronous product, the construction that Camacho et al.~\cite{camacho2019ltl} use for combined specifications. A product state holds one state of each clause DFA, and every step moves all of them at once. 
+Still inside the compiler, Step~2.3 combines the automata of all clauses into one, their intersection (Figure~\ref{fig:step3}). FL-AT builds it as their synchronous product, the construction that Camacho et al.~\cite{camacho2019ltl} use for combined specifications. A state of the intersection holds one state of each clause DFA, and every step moves all of them at once. 
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[farm, node distance=7mm]
-\node[farm items, text width=1.8cm] (dfa) {DFA};
-\node[farm tool, farm step=3, text width=2cm, right=of dfa] (flat) {FL-AT};
-\node[farm rm, text width=2.9cm, right=of flat] (pm) {Product automaton};
+\node[farm items, text width=2.1cm] (dfa) {Marked DFAs};
+\node[farm tool, farm step=2.3, text width=3.2cm, right=of dfa] (flat) {Intersection of DFAs\\(FL-AT)};
+\node[farm rm, text width=2.2cm, right=of flat] (pm) {Intersection\\automaton};
 \draw[farm flow] (dfa) -- (flat);
 \draw[farm flow] (flat) -- (pm);
 \end{tikzpicture}
-\caption[Step 3 of FARM]{Step 3. The DFAs of all clauses become one product automaton.}
+\caption[Step 2.3 of FARM]{Step 2.3. The DFAs of all clauses become one intersection automaton.}
 \label{fig:step3}
 \end{figure}
 
-\subsection{The product of the clause DFAs}
-The idea of the product is to run the clause automata side by side. Each automaton follows its own clause, and after every step each one is in one of its states. A state of the product records where all of them are at that moment. In the \runex{careful key} it is a pair, written as (S1, S2) for the state of Existence(\texttt{at\_goal}) first and the state of Absence(\texttt{key\_lost}) second.
+\subsection{The intersection of the clause DFAs}
+The idea of the intersection is to run the clause automata side by side. Each automaton follows its own clause, and after every step each one is in one of its states. A state of the intersection records where all of them are at that moment. In the \runex{careful key} it is a pair, written as (S1, S2) for the state of \tmpl{Existence}(\texttt{at\_goal}) first and the state of \tmpl{Absence}(\texttt{key\_lost}) second.
 
-A step of the agent moves every automaton at once, each along the edge that the events of the step choose in it. An edge of the product is therefore one edge of each automaton, taken together in the same step. Its guard asks for all of their guards to hold, so it joins them with \textit{and}, and it leads to the product state made of their destinations. When two of these guards contradict, as when one asks for \texttt{door\_open} and the other for $\neg\,\texttt{door\_open}$, no step can take both edges, and the product has no such edge.
+A step of the agent moves every automaton at once, each along the edge that the events of the step choose in it. An edge of the intersection is therefore one edge of each automaton, taken together in the same step. Its guard asks for all of their guards to hold, so it joins them with \textit{and}, and it leads to the intersection state made of their destinations. When two of these guards contradict, as when one asks for \texttt{door\_open} and the other for $\neg\,\texttt{door\_open}$, no step can take both edges, and the intersection has no such edge.
 
-FL-AT builds the product from its start state, which holds the start state of every automaton. It adds the edges out of that state, then the edges out of every new state they reach, until no new state appears. The product therefore contains only the combinations of states that some trace can reach.
+FL-AT builds the intersection from its start state, which holds the start state of every automaton. It adds the edges out of that state, then the edges out of every new state they reach, until no new state appears. The intersection therefore contains only the combinations of states that some trace can reach.
 
-The \runex{careful key} example shows each part. Both automata start in S1, so the product starts in p0 = (S1, S1). In S1, Existence has two edges: $\neg\,\texttt{at\_goal}$ stays in S1 and \texttt{at\_goal} goes to S2. Absence has two as well: $\neg\,\texttt{key\_lost}$ goes to S2 and \texttt{key\_lost} to S3. One edge from each gives four combinations, so p0 has four edges. A step that reaches the goal and keeps the key, for instance, takes \texttt{at\_goal} in Existence and $\neg\,\texttt{key\_lost}$ in Absence, so its product edge has the guard $\texttt{at\_goal} \land \neg\,\texttt{key\_lost}$ and leads to p3 = (S2, S2). The other three edges lead to p1 = (S1, S2), where nothing has happened yet, p2 = (S1, S3), where the key is lost, and p4 = (S2, S3), where the goal is reached and the key lost. No guards contradict here, since the two clauses share no proposition. The edges out of p1 to p4 reach no new pair, so the product has the five states of Table~\ref{tab:run-product}. The two automata could form $2 \times 3 = 6$ pairs, but (S2, S1) never occurs, because Absence leaves S1 on the first step and never comes back.
+The \runex{careful key} example shows each part. Both automata start in S1, so the intersection starts in p0 = (S1, S1). In S1, \tmpl{Existence} has two edges: $\neg\,\texttt{at\_goal}$ stays in S1 and \texttt{at\_goal} goes to S2. \tmpl{Absence} has two as well: $\neg\,\texttt{key\_lost}$ goes to S2 and \texttt{key\_lost} to S3. One edge from each gives four combinations, so p0 has four edges. A step that reaches the goal and keeps the key, for instance, takes \texttt{at\_goal} in \tmpl{Existence} and $\neg\,\texttt{key\_lost}$ in \tmpl{Absence}, so its edge in the intersection has the guard $\texttt{at\_goal} \land \neg\,\texttt{key\_lost}$ and leads to p3 = (S2, S2). The other three edges lead to p1 = (S1, S2), where nothing has happened yet, p2 = (S1, S3), where the key is lost, and p4 = (S2, S3), where the goal is reached and the key lost. No guards contradict here, since the two clauses share no proposition. The edges out of p1 to p4 reach no new pair, so the intersection has the five states of Table~\ref{tab:run-product}. The two automata could form $2 \times 3 = 6$ pairs, but (S2, S1) never occurs, because \tmpl{Absence} leaves S1 on the first step and never comes back.
 
-Step~4 changes the automata of soft clauses before the product (Section~\ref{sec:recurrent}). The table and Figure~\ref{fig:run-product3} show the product of the automata as MONA returns them, which is also the product of the task with a hard Absence.
+Step~2.2 changes the automata of soft clauses before the intersection (Section~\ref{sec:recurrent}). The table and Figure~\ref{fig:run-product3} show the intersection of the automata as MONA returns them, which is also the intersection of the task with a \hard{Absence}.
 
 \begin{table}[H]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
 \toprule
 \textbf{State} & \textbf{Clause states} & \textbf{Meaning} & \textbf{FL-AT reward} \\ \midrule
 p0 & (S1, S1) & Start & -- \\
@@ -932,20 +950,20 @@ p1 & (S1, S2) & No goal yet, key kept & 1 \\
 p2 & (S1, S3) & No goal yet, key lost & 0 \\
 p3 & (S2, S2) & Goal, key kept & 2 \\
 p4 & (S2, S3) & Goal, key lost & 1 \\ \bottomrule
-\end{tabular}
-\caption[Product states of the \runex{careful key}]{The product states of the \runex{careful key} after Step~3. The clause states give the state of Existence(\texttt{at\_goal}) first and that of Absence(\texttt{key\_lost}) second. The reward is the one that FL-AT pays on every edge into the state.}
+\end{tabular*}
+\caption[Intersection states of the \runex{careful key}]{The intersection states of the \runex{careful key} after Step~2.3. The clause states give the state of \tmpl{Existence}(\texttt{at\_goal}) first and that of \tmpl{Absence}(\texttt{key\_lost}) second. The reward is the one that FL-AT pays on every edge into the state.}
 \label{tab:run-product}
 \end{table}
 
-\subsection{Discarded features of FL-AT's product}
+\subsection{Discarded features of FL-AT's intersection}
 \label{sec:flat-discard}
-FL-AT also sets the rewards of the product and marks its final states, and FARM replaces both. FARM needs rewards that pay for each step of progress, never pay for going round a loop, and price a broken hard rule apart from a broken preference, and it needs final states that only the hard clauses decide. FL-AT's rewards give none of these.
+FL-AT also sets the rewards of the intersection and marks its final states, and FARM replaces both. FARM needs rewards that pay for each step of progress, never pay for going round a loop, and price a broken hard rule apart from a broken preference, and it needs final states that only the hard clauses decide. FL-AT's rewards give none of these.
 
 FL-AT pays each edge one unit for every clause whose DFA accepts after the step. This rewards the agent before the task is done, a simple form of shaping, but it falls short in four ways.
 \begin{enumerate}
     \item \textbf{It pays for staying, not for progress.} A clause pays on every step it spends accepting, not once when it is met, so a loop through an accepting state keeps paying, and a rule that holds from the start pays the agent for doing nothing. Such a reward is not potential-based shaping, so it can change which behaviour is best \cite{ng1999policy}. The agent may earn more by staying than by finishing. FARM pays for the change in the stages still owed, where a stage is one event still needed (Section~\ref{sec:reward-assignment}), so every loop adds up to zero, and its loop check refuses any RM with a rewarding loop (Section~\ref{sec:step4}).
-    \item \textbf{Progress that completes no clause pays nothing.} A clause pays only once its DFA accepts. In the \runex{sequence} example, taking the key pays the same as a step in which nothing happens, because the Precedence of key and door accepts both before and after it. FARM pays $+1$ for each stage a step closes.
-    \item \textbf{A break has no price of its own.} Each clause is worth one unit, whatever it states. A broken clause just stops paying, one unit less on that step and on every later one, so the cost of a break depends on the steps left, not on what was broken, and an early break costs more than a late one. Nothing ends the episode either, so after a break the agent still collects the units of the other clauses. FARM gives each break a price of its own, paid at the step it happens, and ends the episode when the task can no longer be completed (Step~4).
+    \item \textbf{Progress that completes no clause pays nothing.} A clause pays only once its DFA accepts. In the \runex{sequence} example, taking the key pays the same as a step in which nothing happens, because the \tmpl{Precedence} of key and door accepts both before and after it. FARM pays $+1$ for each stage a step closes.
+    \item \textbf{A break has no price of its own.} Each clause is worth one unit, whatever it states. A broken clause just stops paying, one unit less on that step and on every later one, so the cost of a break depends on the steps left, not on what was broken, and an early break costs more than a late one. Nothing ends the episode either, so after a break the agent still collects the units of the other clauses. FARM gives each break a price of its own, paid at the step it happens, and ends the episode when the task can no longer be completed (Step~3).
     \item \textbf{The final states follow from the rewards.} FL-AT marks as final the destinations of the edges with the largest reward. A broken preference then stops the task from finishing, and in a task made only of rules every clause already accepts after a step in which nothing happens, so that step would finish the task. FARM sets the final states itself (Section~\ref{sec:final-well}).
 \end{enumerate}
 
@@ -954,97 +972,76 @@ FL-AT pays each edge one unit for every clause whose DFA accepts after the step.
 \begin{tikzpicture}[farm graph]
 \input{images/farm/product-ex3}
 \end{tikzpicture}
-\caption[Product of the \runex{careful key}]{The \runex{careful-key} product as FL-AT builds it, with the rewards of FL-AT. Each edge is labelled \textit{propositions / reward}.}
+\caption[Intersection of the \runex{careful key}]{The \runex{careful-key} intersection as FL-AT builds it, with the rewards of FL-AT. Each edge is labelled \textit{propositions / reward}.}
 \label{fig:run-product3}
 \end{figure}
 
-The \runex{careful key} of Figure~\ref{fig:run-product3} shows points 1, 3 and 4; point 2 needs a task with more steps, such as the \runex{sequence}. The loop on p1 pays 1 at every step in which nothing happens, because the Absence clause accepts (point 1). If p3 ended the episode, an agent that idles in p1 until the step limit would earn more than one that reaches the goal early. Losing the key leads to p2, which pays nothing until the goal, so the loss costs more the earlier it happens (point 3). The largest reward is 2, so p3 is the only final state, and p4, the goal reached with the key lost, is not, although the key is only a preference (point 4).
+The \runex{careful key} of Figure~\ref{fig:run-product3} shows points 1, 3 and 4; point 2 needs a task with more steps, such as the \runex{sequence}. The loop on p1 pays 1 at every step in which nothing happens, because the \tmpl{Absence} clause accepts (point 1). If p3 ended the episode, an agent that idles in p1 until the step limit would earn more than one that reaches the goal early. Losing the key leads to p2, which pays nothing until the goal, so the loss costs more the earlier it happens (point 3). The largest reward is 2, so p3 is the only final state, and p4, the goal reached with the key lost, is not, although the key is only a preference (point 4).
 
-FARM keeps the states and edges of the product, sets the final states from the hard clauses and sets the reward of every edge itself (Step~4). 
+FARM keeps the states and edges of the intersection, sets the final states from the hard clauses and sets the reward of every edge itself (Step~3). 
 
 
-\subsection{Running examples: from DFAs to the product}
+\subsection{Running examples: from DFAs to the intersection}
 \label{sec:run-step3}
-The \runex{careful-key} product result is the one of Table~\ref{tab:run-product} and Figure~\ref{fig:run-product3}. The \runex{dropped-key} product has seven states and is drawn in Appendix~\ref{app:running} (Figure~\ref{fig:run-product2}). The \runex{sequence} product has ten states, out of the $2 \times 4 \times 4 = 32$ combinations of states its three automata could form, and Figure~\ref{fig:run-product1} draws it in simplified form. Its two Precedence clauses share \texttt{door\_open}, so pairings that need \texttt{door\_open} and $\neg\,\texttt{door\_open}$ at once give no edge. Five of the ten states break an order. Step~4 sends every edge into them to the well and makes p1 the start in place of p0 (Section~\ref{sec:start-merge}), which leaves the five states of Listing~\ref{lst:farm-example1}.
+The \runex{careful-key} intersection result is the one of Table~\ref{tab:run-product} and Figure~\ref{fig:run-product3}. The \runex{dropped-key} intersection has seven states and is drawn in Appendix~\ref{app:running} (Figure~\ref{fig:run-product2}). The \runex{sequence} intersection has ten states, out of the $2 \times 4 \times 4 = 32$ combinations of states its three automata could form, and Figure~\ref{fig:run-product1} draws it in simplified form. Its two \tmpl{Precedence} clauses share \texttt{door\_open}, so pairings that need \texttt{door\_open} and $\neg\,\texttt{door\_open}$ at once give no edge. Five of the ten states break an order. Step~3 sends every edge into them to the well and makes p1 the start in place of p0 (Section~\ref{sec:start-merge}), which leaves the five states of Listing~\ref{lst:farm-example1}.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[farm graph]
 \input{images/farm/product-ex1-simple}
 \end{tikzpicture}
-\caption[Product of the \runex{sequence}]{The \runex{sequence} product, simplified. Left out are the loops of a state on steps that match none of its arrows, and the steps with two or three events at once. Grey states break an order.}
+\caption[Intersection of the \runex{sequence}]{The \runex{sequence} intersection, simplified. Left out are the loops of a state on steps that match none of its arrows, and the steps with two or three events at once. Grey states break an order.}
 \label{fig:run-product1}
 \end{figure}
 
-\section{Step 4 · Post-process}
+\section{Step 3 · RM refinement}
 \label{sec:step4}
-The fourth step, the last of the compiler, is FARM's own and turns the product into the RM (Figure~\ref{fig:step4}). It prepares the clause automata \textbf{before} FL-AT multiplies them, and \textbf{after} the product it sets the final states, the well and the reward of every edge. Hard clauses decide which states are final and which edges go to the well; soft clauses only change what the RM pays.
+The third step, the last of the compiler, is FARM's own and turns the intersection into the RM (Figure~\ref{fig:step4}). It sets the final states, the well and the reward of every edge. Hard clauses decide which states are final and which edges go to the well; soft clauses only change what the RM pays.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[farm]
-\node[farm items, text width=2.15cm] (dfa)  at (-0.3,0) {Clause DFAs};
-\node[farm tool, text width=2.15cm]  (lab)  at (2.75,0) {Clause states};
-\node[farm tool, text width=2.15cm]  (prep) at (5.5,0)  {Re-arming\\soft rules};
-\node[farm tool, farm step=3, text width=2.15cm] (flat) at (8.25,0) {FL-AT};
-\node[farm rm, text width=2.4cm]     (pm)   at (11.2,0)  {Product\\automaton};
-\node[farm tool, text width=2.15cm]  (fold)  at (0,-1.9)    {Folding\\soft Absence};
-\node[farm tool, text width=2.15cm]  (hard)  at (2.75,-1.9) {Final states\\and the well};
-\node[farm tool, text width=2.15cm]  (merge) at (5.5,-1.9)  {Merging the\\start state};
-\node[farm tool, text width=2.15cm]  (rew)   at (8.25,-1.9) {Reward\\assignment};
-\node[farm rm, text width=2.4cm]     (rm)    at (11.2,-1.9) {RM};
-\draw[farm flow] (dfa) -- (lab);
-\draw[farm flow] (lab) -- (prep);
-\draw[farm flow] (prep) -- (flat);
-\draw[farm flow] (flat) -- (pm);
-\draw[farm flow] (pm.south) -- ++(0,-0.6) -| (fold.north);
-\draw[farm flow] (fold) -- (hard);
+\node[farm rm, text width=1.7cm]    (pm)    at (0,0)    {Intersection\\automaton};
+\node[farm tool, text width=1.95cm] (hard)  at (2.8,0)  {Outcome\\marking};
+\node[farm tool, text width=1.95cm] (merge) at (5.3,0)  {RM\\simplification};
+\node[farm tool, text width=1.95cm] (rew)   at (7.8,0)  {Reward\\assignment};
+\node[farm tool, text width=1.95cm] (check) at (10.3,0) {RM\\validation};
+\node[farm rm, text width=1.0cm]    (rm)    at (12.5,0) {RM};
+\draw[farm flow] (pm) -- (hard);
 \draw[farm flow] (hard) -- (merge);
 \draw[farm flow] (merge) -- (rew);
-\draw[farm flow] (rew) -- (rm);
+\draw[farm flow] (rew) -- (check);
+\draw[farm flow] (check) -- (rm);
 \begin{scope}[on background layer]
-    \node[farm group, inner sep=6pt, fit=(lab)(prep)] (g4a) {};
-    \node[farm group, inner sep=6pt, fit=(fold)(hard)(merge)(rew)] (g4b) {};
+    \node[farm group, inner sep=6pt, fit=(hard)(merge)(rew)(check)] (g3) {};
 \end{scope}
-\node[farm number] at (g4a.north west) {4};
-\node[farm number] at (g4b.north west) {4};
+\node[farm number] at (g3.north west) {3};
 \end{tikzpicture}
-\caption[Step 4 of FARM]{Step 4. The post-process prepares the DFAs before Step~3 and turns the product into the RM.}
+\caption[Step 3 of FARM]{Step 3. The RM generation turns the intersection automaton into the RM.}
 \label{fig:step4}
 \end{figure}
 
-\subsection{Clause states}
-Every state of a clause DFA gets one of three labels. It is \textbf{satisfied} when the DFA accepts there, that is, when the trace so far meets the clause. It is \textbf{pending} when the DFA does not accept yet but can still reach an accepting state, and \textbf{violated} when it can no longer reach one. The labels are exact, computed by reachability on the DFA of each clause, and since each product state of Step~3 records where every clause automaton is, it knows the label of each of its clauses.
-
-\subsection{Re-arming soft rules}
-\label{sec:recurrent}
-An LTLf formula gives one verdict per trace, so a broken soft rule would be penalised \textbf{only once} per episode however often it is broken again. FARM \textbf{re-arms} a soft rule instead: 
-
-\keyidea{The violated state of its DFA drops its own edges and takes those of the start, so the rule watches for the next break, and every new break is penalised again.} 
-
-This only applies to the four templates whose DFA has a violated state: Absence, Precedence, ChainResponse and NotCoExistence. The other four, Existence, ExistenceTwo, RespondedExistence and Response, have no violated state, but a soft one still moves progress while it is pending. For example, the event that sets off a soft Response can cost $-1$ at once and its answer pay the $+1$ back, and finishing with the clause still pending costs $-5$.
-
-\paragraph{Folding soft Absence} A soft Absence is \textbf{folded} as well. In the product, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a mark on the edge. The clause then adds no state to the RM, and its break is a loop that pays $-1$ (Section~\ref{sec:run-step4}). Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
-
-To accomplish this, FARM uses no table of template conversions. It computes reachability on the DFA, a deterministic process. This means that the affected templates are not hard-coded, and any new templates added by other developers would be processed automatically by the same algorithm.
-
-\subsection{Final states and the well}
+\subsection{Outcome marking}
 \label{sec:final-well}
-FARM drops the final states that FL-AT marks on the product (Section~\ref{sec:flat-discard}), so the RM still has to say where an episode ends. Two kinds of state end it: the well, entered when the task can no longer be completed, and the final states, reached when it is done. Only the hard clauses decide which states these are.
+FARM drops the final states that FL-AT marks on the intersection (Section~\ref{sec:flat-discard}), so the RM still has to say where an episode ends. Two kinds of state end it: the well, entered when the task can no longer be completed, and the final states, reached when it is done. Only the hard clauses decide which states these are. Whether a hard clause is a goal or a rule counts too, and FARM reads it from the DFA of the clause. After a first step in which nothing happens, the DFA of a goal does not accept, while the DFA of a rule does (Section~\ref{sec:templates}).
 
-\keyidea{A product state in which a hard clause is violated can never complete the task, so every edge into such a state goes to one shared \textbf{well}, a rejecting state that ends the episode.}
+\keyidea{An intersection state in which a hard clause is violated can never complete the task, so every edge into such a state goes to one shared \textbf{well}, a rejecting state that ends the episode.}
 
 \noindent When the task has a hard goal, the edges into states from which no final state can be reached go to the well too. The final RM can work with one well, because the price of a break sits on the edge into it, so each edge can pay its own price (Section~\ref{sec:well-charge}).
 
 A \textbf{final state} is a state in which every hard clause is satisfied, and only a task with a hard goal has one. The edges out of a final state are dropped, so reaching it ends the episode, and the saved RM merges all final states into one.
 
-\paragraph{Soft clauses} They never affect the final condition. A preference broken on the way still lets the task finish, at a cost. In the \runex{careful key} the goal is the only hard clause, so the goal is final with or without the key (Section~\ref{sec:run-step4}). By contrast, a hard clause that is only pending, such as a Response still waiting for its answer, blocks finishing but does not end the episode.
+\paragraph{Soft clauses} They never affect the final condition. A preference broken on the way still lets the task finish, at a cost. In the \runex{careful key} the goal is the only hard clause, so the goal is final with or without the key (Section~\ref{sec:run-step4}). By contrast, a hard clause that is only pending, such as a \tmpl{Response} still waiting for its answer, blocks finishing but does not end the episode.
 
 \paragraph{Unreachable states} States that the start cannot reach are pruned. In a task with a hard goal, if no reachable edge enters a final state, the clauses conflict and the build fails. A rule-only task compiles with no final state.
 
-\subsection{Merging the start state}
+\subsection{RM simplification}
 \label{sec:start-merge}
-MONA gives each rule a ``no step yet'' start (Section~\ref{sec:redundant}), and the product inherits it as a start that no edge re-enters. Its \textbf{idle successor} is the state it moves to on a step in which no proposition holds. The idle successor becomes the start, and the old start is dropped, when three conditions hold: no edge re-enters the start, the idle successor is neither the start, the well nor a final state, and both states move to the same state on every input. Otherwise the product is unchanged.
+Two merges remove states the RM does not need, one for \soft{Absence} clauses and one for the start state.
+
+\paragraph{Folding \soft{Absence}} A \soft{Absence} is re-armed (Section~\ref{sec:recurrent}) and \textbf{folded} as well. In the intersection, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a mark on the edge. The clause then adds no state to the RM, and its break is a loop that pays $-1$ (Section~\ref{sec:run-step4}). Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
+
+\paragraph{Merging the start state} MONA gives each rule a ``no step yet'' start (Section~\ref{sec:redundant}), and the intersection inherits it as a start that no edge re-enters. Its \textbf{idle successor} is the state it moves to on a step in which no proposition holds. The idle successor becomes the start, and the old start is dropped, when three conditions hold: no edge re-enters the start, the idle successor is neither the start, the well nor a final state, and both states move to the same state on every input. Otherwise the intersection is unchanged.
 
 The merge makes the RM smaller. It is safe because no template of the catalogue is broken by a step in which nothing happens, so the start and its idle successor get the same rewards.
 
@@ -1106,7 +1103,7 @@ Progress pays as the episode gets closer to finishing, so an episode that breaks
 
 In the \runex{sequence} RM (Listing~\ref{lst:farm-example1}), the edge from u0 into the well pays \loss{$-10$}, and the edge from u1, one stage ahead of the start, pays \loss{$-11$}. An episode in which the agent picks up the key and then reaches the goal with the door closed therefore totals \loss{$-10$}, the same as a break at the first step.
 
-\subsubsection{Checks}
+\subsubsection{RM validation}
 The rewards are set to keep the order of the start of this section, and two checks look at each built RM to catch one that does not pay as it should.
 
 \begin{itemize}
@@ -1120,9 +1117,9 @@ Some tasks only set rules, such as \textit{never touch the lava}, and ask for no
 
 Without a final state, progress has no goal to aim at. It then counts every clause on its own and aims at the states where no clause is pending. A step pays progress only if such a state can still be reached after it. If none can, the rules can no longer all be met, and there is nothing left to get closer to.
 
-\label{sec:checks}\paragraph{Rule triggers} A rule that waits for an event, such as a Response, owes a stage once its trigger happens, whether the agent or the environment caused it. The trigger costs \loss{one unit} \textbf{per stage at once}, and the reaction that the rule asks for pays it back. A trigger that is answered therefore totals 0, the same as no trigger, but it lets no other choice to the agent but to follow the rule for maximising its reward.
+\label{sec:checks}\paragraph{Rule triggers} A rule that waits for an event, such as a \tmpl{Response}, owes a stage once its trigger happens, whether the agent or the environment caused it. The trigger costs \loss{one unit} \textbf{per stage at once}, and the reaction that the rule asks for pays it back. A trigger that is answered therefore totals 0, the same as no trigger, but it lets no other choice to the agent but to follow the rule for maximising its reward.
 
-The task \card{shop-siren}, \textit{Keep the shop quiet: whenever the siren rings, turn it off}, shows these rewards at work with one hard rule, Response(\texttt{siren\_ringing}, \texttt{switch\_toggled}). In the shop environment (Section~\ref{sec:eval-cards}), a siren also starts ringing by itself at random steps. The proposition \texttt{siren\_ringing} holds while the siren rings, and \texttt{switch\_toggled} holds at the step the agent turns it off. The task has no goal and asks for none of this work, so the agent has nothing else to do. Only an event of the environment, the siren starting, gives it something to do. 
+The task \card{shop-siren}, \textit{Keep the shop quiet: whenever the siren rings, turn it off}, shows these rewards at work with one hard rule, \tmpl{Response}(\texttt{siren\_ringing}, \texttt{switch\_toggled}). In the shop environment (Section~\ref{sec:eval-cards}), a siren also starts ringing by itself at random steps. The proposition \texttt{siren\_ringing} holds while the siren rings, and \texttt{switch\_toggled} holds at the step the agent turns it off. The task has no goal and asks for none of this work, so the agent has nothing else to do. Only an event of the environment, the siren starting, gives it something to do. 
 
 Its RM has two states and no final state (Figure~\ref{fig:rule-only-rm}), and no well either, since the siren can still be turned off at any later step. A step in which the siren rings moves the RM from u0, where nothing is owed, to u1 for \loss{$-1$}, the negative reward of one stage. Turning the siren off pays the \gain{$+1$} back on the way to u0. A siren left ringing keeps the \loss{$-1$}. With the discount, the \gain{$+1$} is worth more the sooner it comes, so the agent does best by turning the siren off as soon as it rings.
 
@@ -1161,7 +1158,7 @@ A hard rule is broken, apply take back & earlier + \loss{$-1$} more for each sta
 \label{tab:rewards}
 \end{table}
 
-\subsection{Running examples: from the product to the RM}
+\subsection{Running examples: from the intersection to the RM}
 \label{sec:run-step4}
 Figure~\ref{fig:ex3-rm} draws the \runex{careful-key} RM with every transition labelled \textit{propositions / reward}.
 
@@ -1179,23 +1176,23 @@ The larger RMs of the thesis are drawn in a simplified form, in which transition
     (u0) edge[rm gain, bend left=25] node[above] {$\texttt{at\_goal} \land \neg\,\texttt{key\_lost}$ / $+11$} (u1)
     (u0) edge[rm gain, bend right=25] node[below] {$\texttt{at\_goal} \land \texttt{key\_lost}$ / $+10$} (u1);
 \end{tikzpicture}
-\caption[RM of the \runex{careful key}]{The RM of the \runex{careful key} after Step~4.}
+\caption[RM of the \runex{careful key}]{The RM of the \runex{careful key} after Step~3.}
 \label{fig:ex3-rm}
 \end{figure}
 
-The task, \textit{Reach the goal, ideally without ever losing the key}, has a hard Existence(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$, and a soft Absence(\texttt{key\_lost}), $\neg\,\mathrm{F}\,\texttt{key\_lost}$. The five-state product of Figure~\ref{fig:run-product3} becomes two states, and each part of Step~4 does its share:
+The task, \textit{Reach the goal, ideally without ever losing the key}, has a \hard{Existence}(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$, and a \soft{Absence}(\texttt{key\_lost}), $\neg\,\mathrm{F}\,\texttt{key\_lost}$. The five-state intersection of Figure~\ref{fig:run-product3} becomes two states, and each part of Step~3 does its share:
 \begin{itemize}
-    \item \textbf{Folding soft Absence} (Section~\ref{sec:recurrent}). The fold leaves out the lost-key states p2 and p4 of the product. A loss becomes a mark on the edge, and the RM stays where it was.
-    \item \textbf{Final states and the well} (Section~\ref{sec:final-well}). p3 becomes the final state u1. The key is soft, so no state leads to a well, and a lost key never blocks finishing.
+    \item \textbf{Folding \soft{Absence}} (Section~\ref{sec:start-merge}). The fold leaves out the lost-key states p2 and p4 of the intersection. A loss becomes a mark on the edge, and the RM stays where it was.
+    \item \textbf{Outcome marking} (Section~\ref{sec:final-well}). p3 becomes the final state u1. The key is soft, so no state leads to a well, and a lost key never blocks finishing.
     \item \textbf{Merging the start state} (Section~\ref{sec:start-merge}). The start p0 merges with its idle successor p1 into u0.
     \item \textbf{Reward assignment} (Section~\ref{sec:reward-assignment}). Of the three transitions, losing the key before the goal costs \loss{$-1$} and stays in u0, so every new loss is penalised again. Reaching the goal pays \gain{$+11$}, the \gain{$+10$} of completion plus \gain{one} stage of progress, or \gain{$+10$} when the key is lost in the same step, the \loss{$-1$} of the break taken from the $+11$. Idle steps pay nothing.
 \end{itemize}
 
 The \runex{sequence} RM has five states and eleven transitions (Listing~\ref{lst:farm-example1}). Its states follow the order of the task, and every edge that breaks the order goes to the well. The \runex{dropped-key} RM has five states and ten transitions, and Appendix~\ref{sec:rewards-example} follows what it pays. Appendix~\ref{app:running} draws both.
 
-\section{Step 5 · The critic}
+\section{Step 4 · The critic}
 \label{sec:step5}
-The fifth step reviews the generator's work before the RM leaves FARM. A second language model, the \textbf{critic}, reads the task, the clauses and the RM built from them, and accepts the result or rejects it with comments; on a rejection the generator tries again (Figure~\ref{fig:step5}). The critic never edits the RM.
+The fourth step reviews the generator's work before the RM leaves FARM. A second language model, the \textbf{critic}, reads the task, the clauses and the RM built from them, and accepts the result or rejects it with comments; on a rejection the generator tries again (Figure~\ref{fig:step5}). The critic never edits the RM.
 
 \begin{figure}[H]
 \centering
@@ -1205,7 +1202,7 @@ The fifth step reviews the generator's work before the RM leaves FARM. A second 
 \node[farm items, text width=2.6cm] (cl) at (0,0) {Clauses};
 \node[farm rm, text width=2.6cm] (rm) at (0,-1.0) {RM};
 \node[farm text, text width=2.6cm, minimum height=7.5mm] (clues) at (0,-2.0) {Compiler clues and warnings};
-\node[farm llm, farm step=5, text width=1.6cm] (crit) at (3.6,0) {Critic};
+\node[farm llm, farm step=4, text width=1.6cm] (crit) at (3.6,0) {Critic};
 \node[farm final, text width=2.9cm, anchor=west] (ok) at ($(crit.east)+(18mm,5mm)$) {Final RM};
 \node[farm text, text width=2.9cm, anchor=west] (back) at ($(crit.east)+(18mm,-5mm)$) {Comments to Step 1};
 \draw[farm flow] (env.east) -- (crit.west);
@@ -1216,7 +1213,7 @@ The fifth step reviews the generator's work before the RM leaves FARM. A second 
 \draw[farm flow] (crit.east) -- node[above, sloped] {Accepted} (ok.west);
 \draw[farm flow, dashed] (crit.east) -- node[below, sloped] {Rejected} (back.west);
 \end{tikzpicture}
-\caption[Step 5 of FARM]{Step 5. The critic accepts the RM or sends comments back to the generator.}
+\caption[Step 4 of FARM]{Step 4. The critic accepts the RM or sends comments back to the generator.}
 \label{fig:step5}
 \end{figure}
 
@@ -1244,24 +1241,24 @@ Only the choice of clauses varies from run to run, because the compiler turns th
     \item Uses the declared propositions.
 \end{itemize}
 
-\noindent The critic also rejects a clause whose event can never occur in the environment and a hard Existence that the other clauses already imply. It does not judge the topology of the RM, its number of states or the size of its rewards, and it treats the warnings, such as a task with no goal, as valid output. Its verdict is either \texttt{NO CHANGES NEEDED} or a list of changes that starts with \texttt{CHANGES REQUIRED}.
+\noindent The critic also rejects a clause whose event can never occur in the environment and a \hard{Existence} that the other clauses already imply. It does not judge the topology of the RM, its number of states or the size of its rewards, and it treats the warnings, such as a task with no goal, as valid output. Its verdict is either \texttt{NO CHANGES NEEDED} or a list of changes that starts with \texttt{CHANGES REQUIRED}.
 
 \subsection{Fixing mistakes}
 A rejection starts a new attempt. The generator's prompt then carries the history of the task's earlier attempts: for each, the clauses it proposed, the RM compiled from them when one was built, and why the attempt failed, the comments of the critic or the error of the compiler. The generator proposes new clauses, from which the compiler rebuilds the RM (Appendix~\ref{app:implementation}). The critic sees none of this history and judges every attempt afresh. One stored case shows such a repair.
 
 \textbf{Task.} \textit{Try to move the ball off the door before you take the key. Pick up the box in the other room.}
 
-\textbf{First answer.} Two clauses: a hard Existence(\texttt{target\_picked\_up}) and a soft Precedence(\texttt{blocker\_moved}, \texttt{has\_door\_key}).
+\textbf{First answer.} Two clauses: a \hard{Existence}(\texttt{target\_picked\_up}) and a \soft{Precedence}(\texttt{blocker\_moved}, \texttt{has\_door\_key}).
 
-\textbf{Critic.} It asked for a soft Existence(\texttt{blocker\_moved}) as well, ``so the preferred move is expressed''.
+\textbf{Critic.} It asked for a \soft{Existence}(\texttt{blocker\_moved}) as well, ``so the preferred move is expressed''.
 
 \textbf{Accepted answer.} The second answer, with three clauses:
 \begin{itemize}
-    \item Existence(\texttt{target\_picked\_up}), hard: $\mathrm{F}\,\texttt{target\_picked\_up}$;
-    \item Existence(\texttt{blocker\_moved}), soft: $\mathrm{F}\,\texttt{blocker\_moved}$;
-    \item Precedence(\texttt{blocker\_moved}, \texttt{has\_door\_key}), soft:\[(\neg\texttt{has\_door\_key}\ \mathrm{U}\ \texttt{blocker\_moved}) \lor \mathrm{G}\,\neg\texttt{has\_door\_key}\]
+    \item \tmpl{Existence}(\texttt{target\_picked\_up}), hard: $\mathrm{F}\,\texttt{target\_picked\_up}$;
+    \item \tmpl{Existence}(\texttt{blocker\_moved}), soft: $\mathrm{F}\,\texttt{blocker\_moved}$;
+    \item \tmpl{Precedence}(\texttt{blocker\_moved}, \texttt{has\_door\_key}), soft:\[(\neg\texttt{has\_door\_key}\ \mathrm{U}\ \texttt{blocker\_moved}) \lor \mathrm{G}\,\neg\texttt{has\_door\_key}\]
 \end{itemize}
-The second answer adds the soft Existence that the critic asked for.
+The second answer adds the \soft{Existence} that the critic asked for.
 
 \subsection{Different LLMs for generation and critique and bias}
 A review helps only when it does not come from the model that wrote the clauses, to avoid any inherited model bias. Generator and critic are therefore configured separately, and the build refuses a critic that resolves to the same model as the generator. FARM's \textbf{default pair} is \texttt{deepseek-v4.1-flash} as generator and \texttt{glm-5.3-flash} as critic.
@@ -1285,7 +1282,7 @@ Two points bound what this step can promise. Both models can be wrong, and how o
 
 \subsection{Running examples: the verdict of the critic}
 \label{sec:run-step5}
-The critic accepted the three RMs of Step~4 at the first attempt, each time with the verdict \texttt{NO CHANGES NEEDED}. The generator therefore did not try again, and the RMs of Step~4 are the final output of FARM.
+The critic accepted the three RMs of Step~3 at the first attempt, each time with the verdict \texttt{NO CHANGES NEEDED}. The generator therefore did not try again, and the RMs of Step~3 are the final output of FARM.
 
 \section{The output format}
 \label{sec:output-format}
@@ -1380,13 +1377,13 @@ FARM does not cut them, because a cut needs facts about the environment that are
 
 \section{RMs grow with the clauses}
 \label{sec:lim-size}
-An RM built by FARM is the product of one automaton per clause, so it can grow exponentially with the number of clauses. On the tasks of the shop, an environment of the evaluation's benchmark of tasks (Chapter~\ref{chap:evaluation}), where the agent takes orders, cooks and serves (Table~\ref{tab:eval-suites}), each added rule that waits for an answer nearly doubles the states (Table~\ref{tab:res-shop}). 
+An RM built by FARM is the intersection of one automaton per clause, so it can grow exponentially with the number of clauses. On the tasks of the shop, an environment of the evaluation's benchmark of tasks (Chapter~\ref{chap:evaluation}), where the agent takes orders, cooks and serves (Table~\ref{tab:eval-suites}), each added rule that waits for an answer nearly doubles the states (Table~\ref{tab:res-shop}). 
 
 On the trained tasks where both FARM and ARM-FM built an RM, FARM's RMs are larger than ARM-FM's (Table~\ref{tab:res-size}), and the largest RM, that of a shop task with six hard rules, has more than ten thousand transitions (Section~\ref{sec:res-shop}). An RM of that size still follows its clauses exactly, but it is hard for a person to read. Section~\ref{sec:fw-size} takes it up.
 
 \section{A rule alone does not make the agent act}
 \label{sec:lim-rules}
-Whether an agent has a reason to act depends on the kind of clause its task holds. Of the eight templates, only Existence and ExistenceTwo ask for something to happen. The other six are rules, which hold while nothing happens (Section~\ref{sec:step1}).
+Whether an agent has a reason to act depends on the kind of clause its task holds. Of the eight templates, only \tmpl{Existence} and \tmpl{ExistenceTwo} ask for something to happen. The other six are rules, which hold while nothing happens (Section~\ref{sec:step1}).
 
 A task made of rules alone is therefore kept by an agent that does nothing, unless the environment sets the rules off by itself or produces some event the agent reacts to. Apart from such an environment, only a goal makes the agent act.
 
@@ -1401,8 +1398,8 @@ Everyday language is ambiguous. A sentence can read two ways, and the generator 
 
 The task \textit{Try not to let zombies through both the top lane and the side lanes} can mean 
 \begin{itemize}
-    \item ``not the two together'', a soft NotCoExistence(\texttt{top\_\allowbreak breach}, \texttt{side\_\allowbreak breach}), $\mathrm{F}\,\texttt{top\_breach} \rightarrow \neg\,\mathrm{F}\,\texttt{side\_breach}$, 
-    \item or ``neither one nor the other'', a soft Absence(\texttt{top\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{top\_breach}$, and a soft Absence(\texttt{side\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{side\_breach}$. 
+    \item ``not the two together'', a \soft{NotCoExistence}(\texttt{top\_\allowbreak breach}, \texttt{side\_\allowbreak breach}), $\mathrm{F}\,\texttt{top\_breach} \rightarrow \neg\,\mathrm{F}\,\texttt{side\_breach}$, 
+    \item or ``neither one nor the other'', a \soft{Absence}(\texttt{top\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{top\_breach}$, and a \soft{Absence}(\texttt{side\_\allowbreak breach}), $\neg\,\mathrm{F}\,\texttt{side\_breach}$. 
 \end{itemize}
 
 \noindent FARM's generator takes the second reading, which is one of the clause sets that the benchmark accepts as an answer for this task.
@@ -1673,7 +1670,7 @@ An agent can train with an RM only once the RM is built, so the first count is h
 
 Every RM that FARM builds is also right, so 265 of the 266 are right (99.6\%, 97.9\% to 99.9\%). Eight of them, on six template tasks, read an ambiguous sentence of their task in a second fair way, which was then added to the task's accepted answers. A model also reviewed every RM that FARM built against its task, and none is wrong in its rules (Appendix~\ref{app:eval-machines}). ARM-FM stores no clauses, so whether its RMs are right is not measured.
 
-The one RM that FARM does not build is that of \cardid{shop-boil~p2}, a rewording of the shop task \card{shop-boil}. When the pot boils over, it asks the agent to put its load down, turn the stove down and pick the load up again. The shop environment has no event for putting food down, so this step has no exact rule. The generator added a seventh clause for it, a hard Response(\texttt{stove\_fixed}, \texttt{holding\_food}), which asks the agent to hold food again after every fix of the stove. The task also asks the agent to turn off the siren whenever it rings. With the seventh clause, the plan that ignores the siren pays no less than the solving plan. The scripted-plan check does not allow this for an RM with no final state (Appendix~\ref{app:eval-machines}), so it refuses the RM. The one miss is therefore a single extra rule, taken from a wording that the environment cannot state exactly, and the check stops it before any agent trains on it.
+The one RM that FARM does not build is that of \cardid{shop-boil~p2}, a rewording of the shop task \card{shop-boil}. When the pot boils over, it asks the agent to put its load down, turn the stove down and pick the load up again. The shop environment has no event for putting food down, so this step has no exact rule. The generator added a seventh clause for it, a \hard{Response}(\texttt{stove\_fixed}, \texttt{holding\_food}), which asks the agent to hold food again after every fix of the stove. The task also asks the agent to turn off the siren whenever it rings. With the seventh clause, the plan that ignores the siren pays no less than the solving plan. The scripted-plan check does not allow this for an RM with no final state (Appendix~\ref{app:eval-machines}), so it refuses the RM. The one miss is therefore a single extra rule, taken from a wording that the environment cannot state exactly, and the check stops it before any agent trains on it.
 
 \paragraph{Rounds of generator and critic} Each build passes two phases, the RM and its labelling function. In each phase the critic accepts the generator's answer or sends it back (Section~\ref{sec:step5} for FARM's). A round is one answer of the generator, so a build takes at least two rounds, one per phase, and most RMs of both methods need no more. Of FARM's 265 built RMs, 262 pass both phases at the first round, and the other 3 need a second round after one rejection by the critic. Of ARM-FM's 152, 132 are built at the first round of each phase, 19 after a rejection by its critic and 1 after an invalid first answer. On average a built RM takes 2.01 rounds with FARM and 2.16 with ARM-FM (Appendix~\ref{app:res-counts}).
 
@@ -1690,7 +1687,7 @@ All 114 pass both phases and then fail the scripted-plan check (Section~\ref{sec
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
 \textbf{First problem in the scripted-plan check} & \textbf{RMs not built} & \textbf{of them, on the 60 trained tasks} \\ \midrule
 Start state final & 57 & 18 \\
@@ -1699,7 +1696,7 @@ Hard break reaches a final state & 20 & 3 \\
 Solving plan ends in no final state & 9 & 0 \\
 Labelling function crashes & 1 & 0 \\ \midrule
 All & 114 & 27 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Why ARM-FM's RMs were not built]{Half of ARM-FM's 114 RMs not built end every episode at the start. Each line of the table counts the RMs whose first problem in the scripted-plan check is of that kind, out of the 114 not built and out of the 60 tasks trained. Appendix~\ref{app:res-armfm-examples} gives one task for each row.}
 \label{tab:res-armfm-failures}
 \end{table}
@@ -1710,14 +1707,14 @@ A start state marked final comes only with tasks that have no goal.
 
 \noindent The 57 include all 16 RMs of the forcing group and 23 of the 24 RMs of the shop, and the last shop RM fails the check in another way, so ARM-FM builds no RM in either group. On \card{keygift-hard}, for example, a task that asks the agent to open the door whenever it holds the key, every episode ends at step 0.
 
-The cause lies in what ARM-FM expects. Every task in its prompts ends on a goal that pays \gain{$+1$}. Its format has no final states (Listing~\ref{lst:armfm-doorkey}). The rebuilt ARM-FM, however, ends an episode when the RM enters a final state, as FARM does, so it asks the model to name them. A task with no goal has no goal state to name, so the model often marked the start state final. FARM, by contrast, states such tasks with rule templates such as Absence, and their RMs have no final state (Section~\ref{sec:rule-only}).
+The cause lies in what ARM-FM expects. Every task in its prompts ends on a goal that pays \gain{$+1$}. Its format has no final states (Listing~\ref{lst:armfm-doorkey}). The rebuilt ARM-FM, however, ends an episode when the RM enters a final state, as FARM does, so it asks the model to name them. A task with no goal has no goal state to name, so the model often marked the start state final. FARM, by contrast, states such tasks with rule templates such as \tmpl{Absence}, and their RMs have no final state (Section~\ref{sec:rule-only}).
 
 A task whose RM was not built counts as not learned for its method (Section~\ref{sec:eval-learned}). For ARM-FM, the 57 RMs above are such losses, all on tasks with no goal, and in the shop and the forcing group ARM-FM has no RM to train at all.
 
 \subsection{The RMs side by side}
 \label{sec:res-machines}
 
-The built RMs of the two methods also differ in what they pay for and in their size. A FARM RM comes from the product of the automata of the chosen clauses and keeps hard and soft rules apart (Section~\ref{sec:reward-assignment}). Each step of progress pays \gain{$+1$}, and the finish pays \gain{$+10$} more. A hard break enters the well and ends the episode. The edge into the well costs \loss{$-10$}, or more when the task also has soft clauses (Section~\ref{sec:well-charge}), and a soft break costs \loss{$-1$}. An ARM-FM RM is a chain of steps through the level. It pays a fraction of a unit for each step, \gain{$+0.05$} to \gain{$+0.4$} over its 152 built RMs, and usually \gain{$+1$} for the last. Some of its RMs also penalise an event, such as the loss of the key, and none of them stores clauses or marks a rule as hard or soft.
+The built RMs of the two methods also differ in what they pay for and in their size. A FARM RM comes from the intersection of the automata of the chosen clauses and keeps hard and soft rules apart (Section~\ref{sec:reward-assignment}). Each step of progress pays \gain{$+1$}, and the finish pays \gain{$+10$} more. A hard break enters the well and ends the episode. The edge into the well costs \loss{$-10$}, or more when the task also has soft clauses (Section~\ref{sec:well-charge}), and a soft break costs \loss{$-1$}. An ARM-FM RM is a chain of steps through the level. It pays a fraction of a unit for each step, \gain{$+0.05$} to \gain{$+0.4$} over its 152 built RMs, and usually \gain{$+1$} for the last. Some of its RMs also penalise an event, such as the loss of the key, and none of them stores clauses or marks a rule as hard or soft.
 
 Three tasks show the RMs side by side, each chosen for one difference between them:
 \begin{itemize}
@@ -1734,16 +1731,16 @@ Blocked box sits on the \env{BlockedUnlockPickup} level, where moving the ball, 
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Task} & \textbf{Clauses chosen by FARM} & \textbf{LTLf} \\ \midrule
-\env{DoorKey} & Precedence(\texttt{has\_key}, \texttt{door\_open}) & $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$ \\
-  & Precedence(\texttt{door\_open}, \texttt{at\_goal}) & $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$ \\
-  & Existence(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\ \midrule
-Blocked box & Existence(\texttt{target\_picked\_up}) & $\mathrm{F}\,\texttt{target\_picked\_up}$ \\
-  & Absence(\texttt{key\_lost}), soft & $\neg\,\mathrm{F}\,\texttt{key\_lost}$ \\ \midrule
-Box carry & Existence(\texttt{at\_exit}) & $\mathrm{F}\,\texttt{at\_exit}$ \\
-  & Response(\texttt{at\_exit}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{at\_exit} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\
-  & Response(\texttt{box\_fell}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{box\_fell} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\ \bottomrule
+\env{DoorKey} & \tmpl{Precedence}(\texttt{has\_key}, \texttt{door\_open}) & $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$ \\
+  & \tmpl{Precedence}(\texttt{door\_open}, \texttt{at\_goal}) & $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$ \\
+  & \tmpl{Existence}(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\ \midrule
+Blocked box & \tmpl{Existence}(\texttt{target\_picked\_up}) & $\mathrm{F}\,\texttt{target\_picked\_up}$ \\
+  & \tmpl{Absence}(\texttt{key\_lost}), soft & $\neg\,\mathrm{F}\,\texttt{key\_lost}$ \\ \midrule
+Box carry & \tmpl{Existence}(\texttt{at\_exit}) & $\mathrm{F}\,\texttt{at\_exit}$ \\
+  & \tmpl{Response}(\texttt{at\_exit}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{at\_exit} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\
+  & \tmpl{Response}(\texttt{box\_fell}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{box\_fell} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\ \bottomrule
 \end{tabularx}
-\caption[Clauses of the example tasks]{On Blocked box FARM chooses a fair reading, not the answer the task lists first. The task lists a soft \mbox{NotCoExistence}(\texttt{key\_lost}, \texttt{door\_open}) first and accepts the soft Absence as a fair reading. Clauses are hard unless marked soft.}
+\caption[Clauses of the example tasks]{On Blocked box FARM chooses a fair reading, not the answer the task lists first. The task lists a \soft{\mbox{NotCoExistence}}(\texttt{key\_lost}, \texttt{door\_open}) first and accepts the \soft{Absence} as a fair reading. Clauses are hard unless marked soft.}
 \label{tab:res-ex-clauses}
 \end{table}
 
@@ -1771,7 +1768,7 @@ Size is the last difference, the number of states and transitions of an RM (Sect
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llcc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcc@{}}
 \toprule
  & & \multicolumn{2}{c}{\textbf{States / transitions}} \\
 \cmidrule(l){3-4}
@@ -1781,7 +1778,7 @@ Size is the last difference, the number of states and transitions of an RM (Sect
 \env{BlockedUnlockPickup} & \card{base-blocked-unlock-pickup} & 7 / 33 & 6 / 12 \\
 \env{KeyCorridor} & \card{base-key-corridor} & 6 / 26 & 6 / 11 \\
 Box carry & \card{cx-box-carry} & 5 / 12 & 3 / 6 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Size of the RMs]{Over the 33 trained tasks where both methods built an RM, FARM's median RM has 5 states and 11 transitions and ARM-FM's 4 states and 8 transitions. Each cell gives the states / transitions of the RM. The clauses are in each task's files, and their LTLf in Table~\ref{tab:templates}.}
 \label{tab:res-size}
 \end{table}
@@ -1797,7 +1794,7 @@ Rewording a task \textbf{seldom changes} FARM's RM. On 47 of the 52 tasks with r
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
 \textbf{Tasks with rewordings} & \textbf{FARM} & \textbf{ARM-FM} \\ \midrule
 Wordings built & 206 of 207 & 106 of 207 \\
@@ -1807,7 +1804,7 @@ At least two wordings built & 52 of 52 & 29 of 52 \\
 \quad Same size, not identical & 2 of 52 & 7 of 29 \\
 \quad Different sizes & 3 of 52 & 19 of 29 \\
 Fewer than two built & 0 of 52 & 23 of 52 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[RMs across rewordings]{FARM gives the same RM across a task's wordings on 47 of the 52 tasks with rewordings, ARM-FM on 3 of the 29 tasks where it built at least two wordings. Each count is given out of its total. The first row counts the 207 wordings of these tasks, their texts included, the indented rows split the tasks with at least two built wordings, and the other rows count the 52 tasks.}
 \label{tab:res-rewording}
 \end{table}
@@ -1890,7 +1887,7 @@ The paper uses another learner and another measure. On MiniGrid and BabyAI it tr
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
 \toprule
 \textbf{Task} & \textbf{ARM-FM paper} & \textbf{Rebuilt ARM-FM} & \textbf{FARM} & \textbf{no RM} \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{MiniGrid and BabyAI}} \\
@@ -1907,7 +1904,7 @@ Mix of 3 tasks & $\approx$0.80 & 0.52 to 0.61 & 0.80 to 0.81 & 0.14 to 0.22 \\
 Mix of 5 tasks & $\approx$0.96 & 0.09 to 0.31 & 0.61 to 0.80 & 0.01 to 0.08 \\
 Zero-shot on ZC & shown solved & 0.58 & 0.69 & 0.02 \\ \midrule
 Tasks learned, of 16 & -- & 6 & 11 & 3 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[The tasks of the ARM-FM paper]{The paper's values ($\approx$) are read by eye from its figures. The other columns give the mean judged success over three runs, and over eight for FARM and for ARM-FM on \env{DoorKey} 16$\times$16 fixed. On a fixed layout a run is judged on one episode, so it scores 0 or 1. A mix gives the range over its tasks, the paper one value. -- marks a task the paper does not report.}
 \label{tab:res-armfm-paper}
 \end{table}
@@ -1938,7 +1935,7 @@ The main training covers the 60 tasks of the benchmark (Section~\ref{sec:eval-ca
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
  & & \multicolumn{3}{c}{\textbf{Tasks learned}} & \textbf{ARM-FM RM} \\
 \cmidrule(lr){3-5}
@@ -1965,7 +1962,7 @@ Forcing & 4 & 4 & 0 & 2 & 4 \\
 Shop & 6 & 2 & 0 & 1 & 6 \\
 Shop + environment's reward & 5 & 1 & 0 & 0 & 5 \\ \midrule
 All & 60 & 43 & 29 & 23 & 27 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Tasks learned per subset]{FARM learns at least as many tasks as ARM-FM in every subset except the tasks with a goal. Each subset gives its tasks, the tasks each method learns and the tasks whose ARM-FM RM was not built. The splits by goal and by clause each cover the 49 tasks of new kinds. The shop group appears twice, once per setting.}
 \label{tab:res-groups}
 \end{table}
@@ -1987,13 +1984,13 @@ Counts per method do not say whether the two methods learn the same tasks. The t
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
 \toprule
  & \textbf{ARM-FM learns} & \textbf{ARM-FM does not} & \textbf{All} \\ \midrule
 \textbf{FARM learns} & 22 & 21 & 43 \\
 \textbf{FARM does not} & 7 & 10 & 17 \\ \midrule
 \textbf{All} & 29 & 31 & 60 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Head-to-head of FARM and ARM-FM]{FARM learns 21 tasks that ARM-FM does not, and ARM-FM 7 that FARM does not. Each cell counts the tasks of the 60 that FARM and ARM-FM each learn or not.}
 \label{tab:res-h2h}
 \end{table}
@@ -2001,7 +1998,7 @@ Counts per method do not say whether the two methods learn the same tasks. The t
 The 7 tasks that only ARM-FM learns share one level and one shape. Each sits on the \env{BlockedUnlockPickup} level and asks for the box, with one rule beside it. Three steps come before the box, moving the ball, taking the key and opening the door, and each task names one or two of them, never all three. ARM-FM's RM pays every step of the level and the box. FARM's RM pays the box and, on 3 of the 7 tasks, one step before it. On the other 4 the steps appear only inside a rule. There FARM's RM gives no reward before the box and only penalises breaking the rule. Over the whole training run, ARM-FM's agents pick up the box in at least 95\% of the episodes on 20 of the 21 runs and in 70\% on the other. FARM's agents do so in at most 2.4\%. On the same level FARM learns the tasks that name every step (Appendix~\ref{app:res-controls}). ARM-FM's reward on steps the task does not name may explain the gap. No run tests it.
 % END PICK H2H
 
-\paragraph{Soft rules} Soft rules never decide success (Section~\ref{sec:eval-learned}), so a task with a goal counts as learned even when its agents break a soft rule. Of the 20 tasks with at least one soft rule, FARM's agents break no soft rule on 14. The other six are two tasks whose soft rule sets an order (Precedence) and four zombie-lane tasks, on which the environment itself sets off the soft rules (Section~\ref{sec:res-react}). One of the order tasks, \card{tpl-precedence-soft-2-goal}, counts as learned although FARM's agents break its soft rule once per episode (1.00). Those trained with no RM break it as often, and ARM-FM's less (0.67).
+\paragraph{Soft rules} Soft rules never decide success (Section~\ref{sec:eval-learned}), so a task with a goal counts as learned even when its agents break a soft rule. Of the 20 tasks with at least one soft rule, FARM's agents break no soft rule on 14. The other six are two tasks whose soft rule sets an order (\tmpl{Precedence}) and four zombie-lane tasks, on which the environment itself sets off the soft rules (Section~\ref{sec:res-react}). One of the order tasks, \card{tpl-precedence-soft-2-goal}, counts as learned although FARM's agents break its soft rule once per episode (1.00). Those trained with no RM break it as often, and ARM-FM's less (0.67).
 
 A soft rule can also be left unmet, when what it asks for never happens. FARM's agents leave a soft rule unmet on one task with a goal, \card{tpl-responded-existence-soft-1-goal}, on two of its three runs. Training with no RM leaves unmet, in every episode, a soft rule that asks for something to happen at some point. It does so on four tasks with a goal and on two tasks with only soft rules, \card{tpl-existence-soft-1-nogoal} and \card{tpl-responded-existence-soft-1-nogoal}, so it does not learn those two. FARM learns all eight tasks with only soft rules. Table~\ref{tab:res-soft}, in Appendix~\ref{app:res-soft}, gives the soft breaks and the soft rules left unmet on every soft-rule task outside the zombie lanes.
 
@@ -2033,7 +2030,7 @@ The box-carry tasks form a small experiment on how an agent behaves when a rule 
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrrcc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrcc@{}}
 \toprule
  & \multicolumn{2}{c}{\textbf{Falls the next move picks up}} & \multicolumn{2}{c}{\textbf{Learned}} \\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
@@ -2042,7 +2039,7 @@ To face the box & 100\% & 100\% & $\bullet\,\bullet\,\bullet$ & -- \\
 One turn short if the box is behind & 100\% & 77.4\% & $\bullet\,\circ\,\circ$ & $\bullet\,\bullet\,\bullet$ \\
 Not at all & 71.1\% & 41.1\% & $\circ\,\circ\,\circ$ & $\circ\,\bullet\,\bullet$ \\
 One turn short on a coin flip & 51.6\% & 52.7\% & $\circ\,\circ\,\circ$ & $\bullet\,\bullet\,\bullet$ \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[A falling box]{The two share columns give, for the plan and the walker, the falls that the next move can pick up. Each mark gives FARM, ARM-FM and training with no RM, in that order. $\bullet$ marks a task learned, $\circ$ a task trained and not learned, and -- a task not run.}
 \label{tab:res-box}
 \end{table}
@@ -2079,7 +2076,7 @@ A zombie that crosses the board alive gets through its lane, and the tasks count
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
 \toprule
 \multicolumn{4}{@{}l}{\textbf{A. Plain lanes}} \\
 \textbf{Task} & \textbf{4 rows} & \textbf{2 rows} & \textbf{1 row} \\ \midrule
@@ -2091,7 +2088,7 @@ A zombie that crosses the board alive gets through its lane, and the tasks count
 \textbf{Task} & \textbf{4 rows} & \textbf{3 rows} & \textbf{2 rows} \\ \midrule
 \card{lanes-guard} & both & both & both \\
 \card{lanes-rules} & no RM & no RM & both \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Who learns in the zombie lanes]{Each column is a distance between lanes, and each cell names the methods that learn the task, FARM, training with no RM (no RM) or both. -- marks a distance not run. A task with only soft rules counts as learned when its agents break or leave unmet fewer soft rules than an idle agent, every break counted (Section~\ref{sec:eval-learned}).}
 \label{tab:res-lanes-distance}
 \end{table}
@@ -2139,7 +2136,7 @@ On the shop tasks of the training experiment, no agent serves an order (Section~
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lcccclr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccclr@{}}
 \toprule
  & \multicolumn{4}{c}{\textbf{Jobs at the level}} & \multicolumn{2}{c}{\textbf{FARM's RM}} \\
 \cmidrule(lr){2-5} \cmidrule(l){6-7}
@@ -2149,7 +2146,7 @@ On the shop tasks of the training experiment, no agent serves an order (Section~
 3. + cook & \faCheck & \faCheck & & & \card{shop-serve} & 17 / 406 \\
 4. + siren & \faCheck & \faCheck & \faCheck & & \card{shop-full} & 33 / 2,094 \\
 5. + falling food & \faCheck & \faCheck & \faCheck & \faCheck & \card{shop-full} & 33 / 2,094 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[The levels of the shop]{Every level delivers, and a check marks the other jobs it holds. The size of an RM is given as states / transitions. The siren level and the last level share the RM of \card{shop-full}. Appendix~\ref{app:res-shop} gives the clauses of \card{shop-serve} and \card{shop-full}.}
 \label{tab:res-shop}
 \end{table}
@@ -2167,7 +2164,7 @@ The rest of this subsection trains each level in shops of four sizes, adds the e
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l*{8}{c}@{\hspace{0.6em}}cc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{8}{c}@{\hspace{0.6em}}cc@{}}
 \toprule
  & \multicolumn{2}{c}{\textbf{3$\times$3}} & \multicolumn{2}{c}{\textbf{5$\times$5}} & \multicolumn{2}{c}{\textbf{7$\times$7}} & \multicolumn{2}{c}{\textbf{Grown}} & \multicolumn{2}{c}{\textbf{Shops learned}} \\
 \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(l){10-11}
@@ -2177,7 +2174,7 @@ The rest of this subsection trains each level in shops of four sizes, adds the e
 3. + cook & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $\circ$ & $\bullet$ & $\circ$ & 3 of 4 & 2 of 4 \\
 4. + siren & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & 0 of 4 & 0 of 4 \\
 5. + falling food & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & 0 of 4 & 0 of 4 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Each level in four shops]{$\bullet$ marks a task learned and $\circ$ a task trained and not learned. The grown shop goes from 3$\times$3 to 7$\times$7 and is judged at 7$\times$7.}
 \label{tab:res-shop-grid}
 \end{table}
@@ -2191,14 +2188,14 @@ Each of the three levels of serving is learned in at least one shop, and the lev
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l*{10}{c}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{10}{c}@{}}
 \toprule
  & \multicolumn{2}{c}{\textbf{3$\times$3}} & \multicolumn{2}{c}{\textbf{5$\times$5}} & \multicolumn{2}{c}{\textbf{7$\times$7}} & \multicolumn{2}{c}{\textbf{8$\times$8}} & \multicolumn{2}{c}{\textbf{Grown}} \\
 \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(l){10-11}
 \textbf{Task} & FARM & no RM & FARM & no RM & FARM & no RM & FARM & no RM & FARM & no RM \\ \midrule
 Deliver + falls & $\bullet$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & -- \\
 Take the order + falls & $\bullet$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\bullet$ & $\bullet$ & -- \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Falling food on the two lower levels]{$\bullet$ marks a task learned, $\circ$ a task trained and not learned, and -- a shop not trained. The grown shop goes from 3$\times$3 to 7$\times$7 and is judged at 7$\times$7.}
 \label{tab:res-shop-falls}
 \end{table}
@@ -2220,7 +2217,7 @@ Each run trains for 15M steps, against 5M for the tasks of Table~\ref{tab:res-sh
 \footnotesize
 \setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}ll*{8}{c}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll*{8}{c}@{}}
 \toprule
  & & \multicolumn{2}{c}{\textbf{3$\times$3}} & \multicolumn{2}{c}{\textbf{5$\times$5}} & \multicolumn{2}{c}{\textbf{7$\times$7}} & \multicolumn{2}{c}{\textbf{Grown}} \\
 \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(l){9-10}
@@ -2229,7 +2226,7 @@ Deliver + falls & \cardid{shop-ladder-deliver} & $\bullet$ & $\bullet$ & $\bulle
 Deliver + siren & \cardid{shop-ladder-deliver-siren} & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ \\
 Cook + falls & \card{shop-serve} & $\bullet$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ \\
 Cook + siren & \card{shop-full} & $\bullet$ & $\bullet$ & $\circ$ & $\bullet$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Serving with one event]{$\bullet$ marks a task learned and $\circ$ a task trained and not learned. FARM's RM names the task whose RM each task trains on. Cooking stands for the third level, which also takes the order. The grown shop goes from 3$\times$3 without the event to 7$\times$7 with it and is judged at 7$\times$7.}
 \label{tab:res-shop-pairs}
 \end{table}
@@ -2308,7 +2305,7 @@ One study of the Results chapter still waits for data, the study of other langua
 
 \section{Smaller RMs}
 \label{sec:fw-size}
-A FARM RM is the product of one automaton per clause. It is minimised by merging the states that behave the same, but it still grows with the number of clauses (Sections~\ref{sec:step4} and~\ref{sec:lim-size}).
+A FARM RM is the intersection of one automaton per clause. It is minimised by merging the states that behave the same, but it still grows with the number of clauses (Sections~\ref{sec:step4} and~\ref{sec:lim-size}).
 
 The boil task of the shop, which has six hard rules, shows this growth. Each of these rules is either waiting for its answer or not, so the RM holds one state for each combination of the six, plus the well. That gives 65 states and 10,662 transitions (Section~\ref{sec:res-shop}). The RM is already minimised giving the conditions in which it was built, so none of its states can be merged without changing what it pays.
 
@@ -2320,7 +2317,7 @@ The generator picks clauses from eight templates whose arguments are single decl
 
 A further step is a generator that writes the LTLf formulas itself. Such a model could state negated conditions, alternatives and nested conditions. This way, it could give shorter formulas and smaller RMs, and state tasks that the templates cannot. In exchange, it would give up what the fixed catalogue gives, a known meaning, automaton and price for every clause. 
 
-For example, a shop task with a chain of four steps: every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). With the templates, the generator states the chain link by link, as three Response clauses:
+For example, a shop task with a chain of four steps: every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). With the templates, the generator states the chain link by link, as three \tmpl{Response} clauses:
 \[
 \mathrm{G}\,(a \rightarrow \mathrm{F}\,b) \;\wedge\; \mathrm{G}\,(b \rightarrow \mathrm{F}\,c) \;\wedge\; \mathrm{G}\,(c \rightarrow \mathrm{F}\,d)
 \]
@@ -2342,7 +2339,7 @@ The first step is to add the field  on the generator output schema, adjust the p
 
 \section{Counting}
 \label{sec:fw-counting}
-The templates count only to two, with ExistenceTwo, which asks for an event at least twice (Section~\ref{sec:step1}). Beyond two, ``at least $n$ times'' needs an LTLf formula (Section~\ref{sec:fw-ltlf}) that grows with $n$. But an \textbf{unbounded} count, such as ``one kill for each zombie that enters``, cannot be stated in LTLf.
+The templates count only to two, with \tmpl{ExistenceTwo}, which asks for an event at least twice (Section~\ref{sec:step1}). Beyond two, ``at least $n$ times'' needs an LTLf formula (Section~\ref{sec:fw-ltlf}) that grows with $n$. But an \textbf{unbounded} count, such as ``one kill for each zombie that enters``, cannot be stated in LTLf.
 
 A count would let an RM pay for each kill up to a fixed number, with no rewarding loop. Such an RM would come closer to the reward of the zombie lanes, where the environment pays for each kill (Section~\ref{sec:res-react}). 
 
@@ -2386,7 +2383,7 @@ The work relates to four of the Sustainable Development Goals (SDGs) of the Unit
 \centering
 \small
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
 \toprule
 \textbf{Sustainable Development Goal} & \textbf{High} & \textbf{Medium} & \textbf{Low} & \textbf{Not applicable} \\ \midrule
 SDG 1. No poverty. & & & & X \\
@@ -2406,7 +2403,7 @@ SDG 14. Life below water. & & & & X \\
 SDG 15. Life on land. & & & & X \\
 SDG 16. Peace, justice and strong institutions. & & & X & \\
 SDG 17. Partnerships for the goals. & & & & X \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Relation of the work with the Sustainable Development Goals]{The relation of the work is high with SDG 9 and low with SDGs 8, 12 and 16. The other goals do not apply.}
 \label{tab:sdg}
 \end{table}
@@ -2423,7 +2420,7 @@ The intended benefit is reward design that needs no expert in reinforcement lear
 Writing and tuning a reward function by hand takes time and needs expertise in both the task and reinforcement learning. Target 8.2 asks for higher productivity through technological upgrading and innovation. FARM builds the RM from the task with no edit by hand, so it could save part of that work. The relation is low because the time saved is not measured.
 
 \subsection{SDG 12: Responsible consumption and production}
-This goal relates to the computing that the method needs. Target 12.2 asks for the efficient use of natural resources. Of the five steps of FARM, only the generator and the critic call a language model, and both models are small. Steps 2 to 4, the compiler, call none, since fixed tools build the RM from the clauses. The training runs of the evaluation still use computing power. The energy used by the work was not measured, so the relation is low.
+This goal relates to the computing that the method needs. Target 12.2 asks for the efficient use of natural resources. Of the four steps of FARM, only the generator and the critic call a language model, and both models are small. Steps 2 and 3, the compiler, call none, since fixed tools build the RM from the clauses. The training runs of the evaluation still use computing power. The energy used by the work was not measured, so the relation is low.
 
 \subsection{SDG 16: Peace, justice and strong institutions}
 The goal includes accountable and transparent institutions. The work relates to it only indirectly, through the transparency of automated systems. In FARM each clause states its part of the task in one plain sentence. The RM follows the chosen clauses exactly, and a broken hard rule ends the episode in the well (Chapter~\ref{chap:farm}). A person can therefore read what an agent is rewarded for, and check it against the task, before the agent trains. The model can still choose clauses that do not fit the task (Chapter~\ref{chap:limitations}). This transparency therefore does not replace a review of the clauses.
@@ -2533,10 +2530,10 @@ FARM makes fifteen additions to the tools it builds on, IBM nl2ltl, FL-AT and MO
     \item \textbf{Prompt}: it offers all eight Declare templates, with the meaning, kind and formula of each. It serves any environment, because the propositions and their meaning come from the environment description (Section~\ref{sec:step1}).
     \item \textbf{Restricted answer}: each clause is a template, its propositions, a priority and one plain sentence. Only the first three reach the compiler, so tasks of one schema should get RMs of one shape (Sections~\ref{sec:step1} and~\ref{sec:task-schemas}).
     \item \textbf{Priority}: each clause is hard or soft, as the preference cues of the task set it. IBM's templates have no such priority (Section~\ref{sec:step1}).
-    \item \textbf{FL-AT fork}: it drops MONA's first state only when it is redundant, and it returns the state of every clause in each product state (Sections~\ref{sec:step2} and~\ref{sec:step3}).
+    \item \textbf{FL-AT fork}: it drops MONA's first state only when it is redundant, and it returns the state of every clause in each intersection state (Sections~\ref{sec:step2} and~\ref{sec:step3}).
     \item \textbf{Final states and well}: the hard clauses set the final states and one well, in place of the accepting states and the rewards of FL-AT (Section~\ref{sec:step4}).
     \item \textbf{Rewards}: they count the stages still owed. A step closer pays, a new thing to do costs, and reaching the final state pays \gain{$+10$} (Section~\ref{sec:step4}).
-    \item \textbf{Re-arming and folding}: soft rules are re-armed, so that every new break is penalised, and soft Absence clauses are folded and add no state to the RM (Section~\ref{sec:recurrent}).
+    \item \textbf{Re-arming and folding}: soft rules are re-armed, so that every new break is penalised, and \soft{Absence} clauses are folded and add no state to the RM (Section~\ref{sec:recurrent}).
     \item \textbf{Hard-break price}: a hard break costs more than breaking soft rules at every step up to the step limit. This price applies when the task has a soft clause (Section~\ref{sec:well-charge}).
     \item \textbf{Take-back}: the edge into the well takes back the progress already paid (Section~\ref{sec:well-charge}).
     \item \textbf{Merge and minimisation}: MONA's start state is merged with its idle successor, and the RM is minimised once its rewards are set (Sections~\ref{sec:start-merge} and~\ref{sec:step4}).
@@ -2552,12 +2549,12 @@ In Step~1 the LTLf formula of each clause comes from the templates of IBM's nl2l
 
 FARM talks to four model providers, OpenAI, OpenCode, Antigravity and a local server (vLLM or Ollama), through one engine each, and every engine returns the clauses under the same JSON schema. The study of other language models calls Haiku 5.5 and GPT-6 Luna through their makers' command-line tools, outside these engines, and its open-weight models through the local engine (Section~\ref{sec:res-models}). The generator and the critic are configured separately.
 
-The template classes of nl2ltl cover all eight Declare templates of Table~\ref{tab:templates}. The GPT prompt of nl2ltl, by contrast, lets the model choose only five: Existence, ExistenceTwo, Response, \mbox{ChainResponse} and RespondedExistence.
+The template classes of nl2ltl cover all eight Declare templates of Table~\ref{tab:templates}. The GPT prompt of nl2ltl, by contrast, lets the model choose only five: \tmpl{Existence}, \tmpl{ExistenceTwo}, \tmpl{Response}, \mbox{\tmpl{ChainResponse}} and \tmpl{RespondedExistence}.
 
 That prompt also gives the model little to choose with. It is a list of solved examples from business applications, with no definition of the templates and no description of an environment, so the model has to work out from the examples what each template means. FARM replaces it with a prompt of its own (Section~\ref{app:generator-prompt}), which changes three things:
 \begin{itemize}
-    \item \textbf{All eight templates, each one defined.} The prompt gives the arguments, the meaning in plain words and the formula of every template, with Absence, Precedence and NotCoExistence added to the five.
-    \item \textbf{How to choose among them.} A table maps the typical wordings of a task to templates, a set of rules says how to read an order of steps, and worked examples name the template that looks right and is wrong. For instance, \textit{do $a$, then $b$} is not Precedence$(a,b)$ alone, which asks for nothing to happen. It also needs Existence$(b)$.
+    \item \textbf{All eight templates, each one defined.} The prompt gives the arguments, the meaning in plain words and the formula of every template, with \tmpl{Absence}, \tmpl{Precedence} and \tmpl{NotCoExistence} added to the five.
+    \item \textbf{How to choose among them.} A table maps the typical wordings of a task to templates, a set of rules says how to read an order of steps, and worked examples name the template that looks right and is wrong. For instance, \textit{do $a$, then $b$} is not \tmpl{Precedence}$(a,b)$ alone, which asks for nothing to happen. It also needs \tmpl{Existence}$(b)$.
     \item \textbf{A priority for every clause.} The prompt defines hard and soft, lists the words that make a clause soft, and says that such a word covers only the part of the task it qualifies.
 \end{itemize}
 
@@ -2584,38 +2581,64 @@ The schema accepts no other field, so an answer cannot carry a formula, a state 
 \end{lstlisting}
 
 \section{FL-AT}
-Steps 2 and 3 run on FL-AT. FARM uses it through a fork (\url{https://github.com/MiquelGomezCorral/Flat}) of \url{https://github.com/Jamidd/Flat} \cite{flat_code}, which makes four main changes. The last two are the ones that Section~\ref{sec:step2} presents:
+Steps 2.1 and 2.3 run on FL-AT. FARM uses it through a fork (\url{https://github.com/MiquelGomezCorral/Flat}) of \url{https://github.com/Jamidd/Flat} \cite{flat_code}, which makes four main changes. The last two are the ones that Section~\ref{sec:step2} presents:
 \begin{itemize}
     \item MONA runs in a subprocess with temporary files, where the original wrote a file in the working folder through \texttt{os.system}. Its output is parsed strictly, so an automaton that repeats a guard out of one state stops the build with an error.
     \item Proposition names are renamed with regular expressions, where the original split strings and evaluated labels.
     \item MONA's first state is removed when it is redundant (Section~\ref{sec:redundant}).
-    \item The state tuples of the product are exported, so that each product state tells which state every clause is in.
+    \item The state tuples of the intersection are exported, so that each intersection state tells which state every clause is in.
 \end{itemize}
 
 \section{The generator prompt}
 \label{app:generator-prompt}
-The prompt of the generator has three parts: a system message, a user message and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its LTLf formula in IBM's syntax. It states that only Existence and ExistenceTwo are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical wordings to templates.
+The prompt of the generator has three parts: a system message, a user message and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its LTLf formula in IBM's syntax. It states that only \tmpl{Existence} and \tmpl{ExistenceTwo} are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical wordings to templates.
+
+The model is a general-purpose one, so it needs instructions to know what job it has to do. The system message gives the general ones, that is, what the work is, how to do it, what the model receives on each run and some worked examples. The user message is specific to a single run. It carries the task, the environment description in Markdown and, on a retry, the comments of the critic. The propositions come from the environment description, so the same prompt serves any environment.
 
 The instructions for the priority list the preference cues that make a clause soft: ``if possible'', ``preferably'', ``ideally'', ``try to'', ``when you can'', ``it would be nice'' and, for a ban, ``try not to''. Every other clause is hard. A cue covers the step it qualifies, not the order word that leads into that step.
 
-A step the task asks for is \textbf{lone} when no hard order puts it before a later step that must happen, that is, when no hard Precedence chain links it to a later step that has a hard Existence. Every lone step gets its own hard Existence, and no other step does. Three kinds of step are lone:
+A rule holds while nothing happens, so without a goal nothing makes the agent take a step. A step the task asks for is \textbf{lone} when no hard order puts it before a later step that must happen, that is, when no \hard{Precedence} chain links it to a later step that has a \hard{Existence}. Every lone step gets its own \hard{Existence}, and no other step does. Three kinds of step are lone:
 \begin{itemize}
     \item A step asked for on its own;
     \item The last hard step of an order;
-    \item A step whose later step is only preferred, since a soft Existence forces nothing.
+    \item A step whose later step is only preferred, since a \soft{Existence} forces nothing.
 \end{itemize}
 
-An order is written as a hard Existence of its last step and one Precedence for each pair of consecutive steps. The \runex{sequence} example is built this way: Existence(\texttt{at\_goal}), Precedence(\texttt{has\_key}, \texttt{door\_open}) and Precedence(\texttt{door\_open}, \texttt{at\_goal}), with no \mbox{Precedence}(\texttt{has\_key}, \texttt{at\_goal}) (Table~\ref{tab:running}).
+\begin{sloppypar}
+An order is written as a \hard{Existence} of its last step and one \tmpl{Precedence} for each pair of consecutive steps. The \runex{sequence} example is built this way: \tmpl{Existence}(\texttt{at\_goal}), \tmpl{Precedence}(\texttt{has\_key}, \texttt{door\_open}) and \tmpl{Precedence}(\texttt{door\_open}, \texttt{at\_goal}), with no \mbox{\tmpl{Precedence}}(\texttt{has\_key}, \texttt{at\_goal}) (Table~\ref{tab:running}).
+\end{sloppypar}
+
+When the task states an order, the order stays as a \tmpl{Precedence} even if the environment already forces it, so the RM follows the instruction and not one layout of the environment. When the task states no order, none is added.
 % NOTE-OPEN: paste the prompt text, or an excerpt, from app/src/prompts/compiler-rm/ (declare-templates.md, reward-ltlf-creator.system.md, reward-ltlf-creator.user.md) at the commit of the frozen run.
 
 \section{An environment description}
 \label{app:env-description}
+An environment description has eight parts.
+
+\begin{itemize}
+    \item \textbf{Environment.} What the environment contains, what the agent can do in it (the actions), and how it is structured.
+    \item \textbf{Objective and episode boundary.} The goal of the environment, endings of the episodes (good, bad and neutral), when the environment gives its reward and how long the agent will be acting (step limit). Note that this 'goal' not be included in the task's or be different because of the user's preferences.
+    \item \textbf{Propositions.} The list of proposition names, with one line of description each. The clauses take their propositions from this list.
+    \item \textbf{Proposition semantics.} For each proposition, the exact condition under which it is true and its kind, that is: whether it holds for a single step, while a state lasts, or from then on until the episode ends.
+    \item \textbf{Proposition constraints.} The facts of the environment that limit what can happen, such as a proposition that cannot become true before another, or two that never hold together.
+    \item \textbf{What the agent can and cannot do.} The actions the agent can take, what each one needs to work, and what the agent can never do, such as walking through a closed door.
+    \item \textbf{Example trace.} One real solved episode, step by step, with the propositions that change at each step.
+    \item \textbf{Example tasks.} A few short tasks in natural language that could be done in the environment.
+\end{itemize}
+
+Note that no RM is mentioned, nor any code reference or implementation detail. The environment description is a plain-language document that any person can read and understand. These sections are selected with no other criteria of what is usually found on the public RL environments online.
+
 Listing~\ref{lst:env-description} reproduces the environment description of \env{DoorKey}, the file that the generator reads for any task in that environment (Section~\ref{sec:step1}). The running examples of Chapter~\ref{chap:farm} were built with it, and its four propositions are the ones their clauses use.
 
 \lstinputlisting[language={}, basicstyle=\ttfamily\footnotesize, breakatwhitespace=true, upquote=true, caption={The environment description of \env{DoorKey}.}, label={lst:env-description}]{images/farm/doorkey-environment.md}
 
 \section{The post-process}
-Two parts of the post-process of Step~4 need more detail than Chapter~\ref{chap:farm} gives: the count of stages and the minimisation of the RM. The order check of Section~\ref{sec:reward-assignment} also needs the step limit, and without one it records the order as not checked.
+Three parts of the post-process of Step~3 need more detail than Chapter~\ref{chap:farm} gives: the test for goals and rules, the count of stages and the minimisation of the RM. The order check of Section~\ref{sec:reward-assignment} also needs the step limit, and without one it records the order as not checked.
+
+\subsection{Goals and rules}
+The compiler applies the test of Section~\ref{sec:templates} on a later step without a list of templates or mapping. It does so by looking at one intermediate product of the process, so if other templates are added, the test will still work on them. Yet it is appropriate to show here the kind of each template. \tmpl{Existence} and \tmpl{ExistenceTwo} are goals, and the other six templates are rules.
+
+The product is the DFA of the clause. From its start state, the compiler takes the step in which no proposition is true, and the clause is a rule if the state reached accepts and a goal if it does not. The outcome marking (Section~\ref{sec:final-well}) uses the answer, since only a task with a hard goal has a final state.
 
 \subsection{Stages}
 The stages that a state $u$ owes, $\Phi(u)$ (Section~\ref{sec:reward-assignment}), are counted in one of two ways, depending on whether the RM has a final state.
@@ -2718,10 +2741,10 @@ ID & \card{tpl-existence-1-goal}, templates group \\
 Environment & MiniGrid \env{DoorKey} 8$\times$8 \\
 Text & \textit{Pick up the key, then reach the goal.} \\
 Goal & Yes \\
-Expected clauses & Precedence(\texttt{has\_key}, \texttt{at\_goal}), hard: $(\neg\,\texttt{at\_goal}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\,\texttt{at\_goal}$ \newline Existence(\texttt{at\_goal}), hard: $\mathrm{F}\,\texttt{at\_goal}$ \\
-Other accepted answer & The expected clauses plus Existence(\texttt{has\_key}), all hard: $\mathrm{F}\,\texttt{has\_key}$ \\
+Expected clauses & \tmpl{Precedence}(\texttt{has\_key}, \texttt{at\_goal}), hard: $(\neg\,\texttt{at\_goal}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\,\texttt{at\_goal}$ \newline \tmpl{Existence}(\texttt{at\_goal}), hard: $\mathrm{F}\,\texttt{at\_goal}$ \\
+Other accepted answer & The expected clauses plus \tmpl{Existence}(\texttt{has\_key}), all hard: $\mathrm{F}\,\texttt{has\_key}$ \\
 Rewordings & Three, such as ``Grab the key first, then make your way to the goal.'' \\
-Scripted plans & One that solves the task: pick up the key, open the door, go to the goal. Two wrong ones that break Existence(\texttt{at\_goal}): ``Takes the key and opens the door, then waits and never reaches the goal.'' and ``Never takes the key and never reaches the goal.'' \\
+Scripted plans & One that solves the task: pick up the key, open the door, go to the goal. Two wrong ones that break \tmpl{Existence}(\texttt{at\_goal}): ``Takes the key and opens the door, then waits and never reaches the goal.'' and ``Never takes the key and never reaches the goal.'' \\
 RM & Built by FARM in the generation experiment, from the expected clauses. States u0 (initial), u1, u2 (the well) and u3 (final): \newline u0 $\to$ u1, key picked up, goal not reached: $+1$ \newline u0 $\to$ u2, goal reached without the key: $-10$ \newline u0 $\to$ u3, goal reached with the key: $+12$ \newline u1 $\to$ u3, goal reached: $+11$ \\ \bottomrule
 \end{tabularx}
 \caption[One task of the templates group and its RM]{A task holds its text, the answers accepted for it and its scripted plans. This task of the templates group is copied from its task file. The last row adds the RM that FARM built for it in the generation experiment, with its states and one arrow per pair of states with its reward.}
@@ -2842,7 +2865,7 @@ FARM's 265 RMs take 533 rounds of generator and critic, where the least possible
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
 \toprule
 \textbf{Measure} & \textbf{Count} \\ \midrule
 \multicolumn{2}{@{}l}{\textbf{FARM}} \\
@@ -2859,7 +2882,7 @@ Built & 152 \\
 \quad after further attempts (19 after a rejection by its critic, 1 after an invalid first output) & 20 \\
 Mean rounds of the RM phase / of the labelling phase & 1.151 / 1.007 \\
 Failed, all at the scripted-plan check & 114 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[RMs built and rounds taken]{FARM builds all but one of the RMs asked.}
 \label{tab:app-res-counts}
 \end{table}
@@ -2876,7 +2899,7 @@ A task may accept several answers. Table~\ref{tab:app-res-choice} measures which
     \item \textbf{Not-both and order tasks of the generation experiment}: FARM's 24 RMs of the other 9 tasks, one for each of their 9 texts and 15 rewordings. Five of these tasks have three rewordings and four have the text only.
 \end{itemize}
 
-A run is right when its final clauses match an accepted answer of its task, as Section~\ref{sec:eval-built} defines it, with a stricter rule for ordered tasks. An ordered task is in the chain form when it is written as the Existence of its last step plus one Precedence for each pair of steps in a row (Appendix~\ref{app:implementation}). In the first row, a cell is one task at one thinking level with its three runs, and only the cells with at least two right runs count. The row on tasks whose answer changes counts the not-both and order tasks with four wordings, each wording run once.
+A run is right when its final clauses match an accepted answer of its task, as Section~\ref{sec:eval-built} defines it, with a stricter rule for ordered tasks. An ordered task is in the chain form when it is written as the \tmpl{Existence} of its last step plus one \tmpl{Precedence} for each pair of steps in a row (Appendix~\ref{app:implementation}). In the first row, a cell is one task at one thinking level with its three runs, and only the cells with at least two right runs count. The row on tasks whose answer changes counts the not-both and order tasks with four wordings, each wording run once.
 
 Two points qualify the table. First, as a baseline for the first row, two right runs would agree by chance in about 27\% of the cells, assuming two accepted answers. The study also shows that, from low to max, the thinking level does not change the pick.
 
@@ -2887,7 +2910,7 @@ Second, random choice among the accepted answers gives 48\% of the RMs of the 15
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llrrl@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrl@{}}
 \toprule
 \textbf{Measure} & \textbf{Runs} & \textbf{Count} & \textbf{Share} & \shortstack[l]{\textbf{95\% Wilson}\\\textbf{interval}} \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{Same answer in repeated runs}} \\
@@ -2901,7 +2924,7 @@ RMs that take an alternative answer & generation experiment & 8 of 24 & 33\% & 1
 \multicolumn{5}{@{}l}{\textbf{First-listed answer chosen}} \\
 % PICK 13: the next two rows; cut one of them to take another option.
 RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[How the generator chooses among accepted answers]{Right runs of one wording almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
 \label{tab:app-res-choice}
 \end{table}
@@ -2972,14 +2995,14 @@ The seven tasks are \card{cx-goal-one-rule}, \card{tpl-absence-1-goal}, \card{tp
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
 \toprule
  & \multicolumn{3}{c}{\textbf{Learned}} \\
 \cmidrule(l){2-4}
 \textbf{Task} & \textbf{FARM} & \textbf{ARM-FM} & \textbf{no RM} \\ \midrule
 \card{base-blocked-unlock-pickup} & $\bullet$ & $\bullet$ & $\circ$ \\
 \card{tpl-precedence-1-goal} & $\bullet$ & -- & $\circ$ \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Tasks that name every step]{FARM learns both \env{BlockedUnlockPickup} tasks that name every step. Under \textit{Learned}, $\bullet$ marks a task learned, $\circ$ a task trained and not learned, and -- an RM not built (Table~\ref{tab:res-armfm-failures}). The clauses and RMs of both tasks are in the bundles under \texttt{experiments/\allowbreak benchmark/\allowbreak\{base,templates\}/\allowbreak bundles/}, and the clauses' LTLf in Table~\ref{tab:templates}.}
 \label{tab:app-res-controls}
 \end{table}
@@ -2997,7 +3020,7 @@ Table~\ref{tab:res-box} adds four tasks outside the 60, one with the coin-flip s
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llc*{3}{>{\centering\arraybackslash}p{1.1cm}}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llc*{3}{>{\centering\arraybackslash}p{1.1cm}}@{}}
 \toprule
  & & & \multicolumn{3}{c}{\textbf{Judged success per run}} \\
 \cmidrule(l){4-6}
@@ -3008,7 +3031,7 @@ Table~\ref{tab:res-box} adds four tasks outside the 60, one with the coin-flip s
 \card{tpl-chain-response-1-goal-carry-noturn} & FARM & $\circ$ & 0.00 & 0.00 & 0.00 \\
  & ARM-FM & $\circ$ & 0.00 & 0.00 & 0.78 \\
  & no RM & $\circ$ & 0.35 & 0.35 & 0.35 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Box-carry tasks]{FARM learns \card{tpl-chain-response-1-goal-carry-backturn}, and no method learns \card{tpl-chain-response-1-goal-carry-noturn}. These are the two box-carry tasks on which the methods differ. Under \textit{Learned}, $\bullet$ marks a task learned and $\circ$ a task trained and not learned.}
 \label{tab:app-res-boxcarry}
 \end{table}
@@ -3035,7 +3058,7 @@ Section~\ref{sec:res-learning}, \emph{Soft rules}, measures the soft rules on th
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l*{3}{c}@{\hspace{2em}}*{3}{c}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{3}{c}@{\hspace{2em}}*{3}{c}@{}}
 \toprule
  & \multicolumn{3}{c}{\shortstack{\textbf{Soft breaks}\\\textbf{per episode}}} & \multicolumn{3}{c}{\shortstack{\textbf{Soft rules left}\\\textbf{unmet per episode}}} \\
 \cmidrule(r{2em}){2-4} \cmidrule{5-7}
@@ -3057,7 +3080,7 @@ Section~\ref{sec:res-learning}, \emph{Soft rules}, measures the soft rules on th
 \card{tpl-responded-existence-soft-1-goal} & 0 & -- & 0 & 0.67 & -- & 1.00 \\
 \card{tpl-response-soft-1-goal} & 0 & -- & 0 & 0 & -- & 1.00 \\
 \card{tpl-chain-response-soft-1-goal} & 0 & -- & 0 & 0 & -- & 0 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Soft rules on the soft-rule tasks]{On no task here do FARM's agents leave more soft rules unmet than training with no RM. Each value is the mean over the three runs, on judged episodes only. A $\circ$ after a value marks a method that trained on the task and did not learn it, and -- an ARM-FM RM not built (Table~\ref{tab:res-armfm-failures}). On the four tasks with only soft rules, the idle agent breaks one rule on \card{tpl-chain-response-soft-1-nogoal} and leaves one unmet on the other three.}
 \label{tab:res-soft}
 \end{table}
@@ -3114,25 +3137,25 @@ Section~\ref{sec:res-lanes} reports what FARM and training with no RM learn on t
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llcr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcr@{}}
 \toprule
 \textbf{Task} & \textbf{Clause chosen by FARM} & \textbf{Priority} & \textbf{Size} \\ \midrule
 \multicolumn{4}{@{}l}{\textbf{With a hard clause}} \\
-\card{lanes-guard} & Absence(\texttt{top\_breach}) & hard & 2 / 1 \\ \addlinespace
-\card{lanes-rules} & Absence(\texttt{top\_breach}) & hard & 2 / 7 \\
- & Absence(\texttt{side\_breach}) & soft & \\
- & Absence(\texttt{plant\_trampled}) & soft & \\ \addlinespace
-\card{tpl-existence-two-5-nogoal} & ExistenceTwo(\texttt{zombie\_killed}) & hard & 3 / 2 \\ \midrule
+\card{lanes-guard} & \tmpl{Absence}(\texttt{top\_breach}) & hard & 2 / 1 \\ \addlinespace
+\card{lanes-rules} & \tmpl{Absence}(\texttt{top\_breach}) & hard & 2 / 7 \\
+ & \tmpl{Absence}(\texttt{side\_breach}) & soft & \\
+ & \tmpl{Absence}(\texttt{plant\_trampled}) & soft & \\ \addlinespace
+\card{tpl-existence-two-5-nogoal} & \tmpl{ExistenceTwo}(\texttt{zombie\_killed}) & hard & 3 / 2 \\ \midrule
 \multicolumn{4}{@{}l}{\textbf{Only soft rules}} \\
-\card{tpl-absence-soft-1-nogoal} & Absence(\texttt{top\_breach}) & soft & 1 / 3 \\
- & Absence(\texttt{side\_breach}) & soft & \\ \addlinespace
-\card{tpl-not-co-existence-soft-1-nogoal} & Absence(\texttt{top\_breach}) & soft & 1 / 3 \\
- & Absence(\texttt{side\_breach}) & soft & \\ \addlinespace
-\card{tpl-precedence-soft-1-nogoal} & Precedence(\texttt{zombie\_killed}, \texttt{top\_breach}) & soft & 2 / 7 \\
- & Precedence(\texttt{zombie\_killed}, \texttt{side\_breach}) & soft & \\ \addlinespace
-\card{tpl-existence-two-soft-1-nogoal} & ExistenceTwo(\texttt{zombie\_killed}) & soft & 3 / 2 \\ \bottomrule
-\end{tabular}
-\caption[FARM's clauses on the zombie-lane tasks]{FARM chose the same two soft Absence clauses for \card{tpl-absence-soft-1-nogoal} and \card{tpl-not-co-existence-soft-1-nogoal}. Size gives the states / transitions of FARM's RM, and the clauses' LTLf is in Table~\ref{tab:templates}.}
+\card{tpl-absence-soft-1-nogoal} & \tmpl{Absence}(\texttt{top\_breach}) & soft & 1 / 3 \\
+ & \tmpl{Absence}(\texttt{side\_breach}) & soft & \\ \addlinespace
+\card{tpl-not-co-existence-soft-1-nogoal} & \tmpl{Absence}(\texttt{top\_breach}) & soft & 1 / 3 \\
+ & \tmpl{Absence}(\texttt{side\_breach}) & soft & \\ \addlinespace
+\card{tpl-precedence-soft-1-nogoal} & \tmpl{Precedence}(\texttt{zombie\_killed}, \texttt{top\_breach}) & soft & 2 / 7 \\
+ & \tmpl{Precedence}(\texttt{zombie\_killed}, \texttt{side\_breach}) & soft & \\ \addlinespace
+\card{tpl-existence-two-soft-1-nogoal} & \tmpl{ExistenceTwo}(\texttt{zombie\_killed}) & soft & 3 / 2 \\ \bottomrule
+\end{tabular*}
+\caption[FARM's clauses on the zombie-lane tasks]{FARM chose the same two \soft{Absence} clauses for \card{tpl-absence-soft-1-nogoal} and \card{tpl-not-co-existence-soft-1-nogoal}. Size gives the states / transitions of FARM's RM, and the clauses' LTLf is in Table~\ref{tab:templates}.}
 \label{tab:app-res-lanes-clauses}
 \end{table}
 
@@ -3142,7 +3165,7 @@ The tasks with a hard clause and those with only soft rules are judged in differ
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llc*{3}{>{\centering\arraybackslash}p{1.1cm}}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llc*{3}{>{\centering\arraybackslash}p{1.1cm}}@{}}
 \toprule
  & & & \multicolumn{3}{c}{\textbf{Judged success per run}} \\
 \cmidrule(l){4-6}
@@ -3156,7 +3179,7 @@ The tasks with a hard clause and those with only soft rules are judged in differ
 \card{tpl-existence-two-5-nogoal} & FARM & $\bullet$ & 0.90 & 0.89 & 0.90 \\
  & ARM-FM & $\bullet$ & 0.96 & 0.81 & 0.88 \\
  & no RM & $\bullet$ & 1.00 & 1.00 & 1.00 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[The zombie-lane tasks with a hard clause]{FARM learns the three lane tasks with a hard clause, and ARM-FM and training with no RM learn only \card{tpl-existence-two-5-nogoal}. Under \textit{Learned}, $\bullet$ marks a task learned, $\circ$ a task trained and not learned, and -- an RM not built (Table~\ref{tab:res-armfm-failures}).}
 \label{tab:res-lanes}
 \end{table}
@@ -3165,7 +3188,7 @@ The tasks with a hard clause and those with only soft rules are judged in differ
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l*{3}{>{\raggedleft\arraybackslash}p{1.4cm}}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{3}{>{\raggedleft\arraybackslash}p{1.4cm}}@{}}
 \toprule
  & \multicolumn{3}{c}{\textbf{Soft breaks per judged episode}} \\
 \cmidrule(l){2-4}
@@ -3173,7 +3196,7 @@ The tasks with a hard clause and those with only soft rules are judged in differ
 \card{tpl-absence-soft-1-nogoal} & 26.2 & 18.7 & 10.5 \\
 \card{tpl-not-co-existence-soft-1-nogoal} & 7.5 & 5.7 & 0.5 \\
 \card{tpl-precedence-soft-1-nogoal} & 26.2 & 1.2 & 0.2 \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Soft breaks on the soft-only lane tasks]{FARM's agents break fewer soft rules than the idle agent on the three soft-only lane tasks, and training with no RM breaks fewer still. ARM-FM's RM was not built on these tasks.}
 \label{tab:res-lanes-soft}
 \end{table}
@@ -3190,7 +3213,7 @@ Table~\ref{tab:app-res-shop-tasks} marks what each method learns on the six shop
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccccrccc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccrccc@{}}
 \toprule
  & \multicolumn{4}{c}{\textbf{Jobs in the task}} & & \multicolumn{3}{c}{\textbf{Learned}} \\
 \cmidrule(r){2-5} \cmidrule(l){7-9}
@@ -3201,7 +3224,7 @@ Table~\ref{tab:app-res-shop-tasks} marks what each method learns on the six shop
 \card{shop-full} & \faCheck & \faCheck & \faCheck & & 33 / 2,094 & $\circ$ & $\circ$ & $\circ$ \\
 \card{shop-quiet-first} & \faCheck & \faCheck & \faCheck & & 33 / 4,284 & $\circ$ & $\circ$ & $\circ$ \\
 \card{shop-boil} & \faCheck & \faCheck & \faCheck & \faCheck & 65 / 10,662 & $\circ$ & $\circ$ & $\circ$ \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[The shop tasks]{FARM learns the siren task, its copy with the environment's reward and the pot task. No agent serves an order. A check marks a job that the task holds, and \card{shop-quiet-first} adds to the jobs of \card{shop-full} a rule against serving while the siren rings. FARM's RM is given as states / transitions. Under \textit{Learned}, $\bullet$ marks a task learned, $\circ$ a task trained and not learned, and -- a task not trained. The last column is the second training of five of the six tasks. ARM-FM's RM was not built on any shop task. Table~\ref{tab:app-res-shop-clauses} gives the clauses, and Table~\ref{tab:app-res-shop-seeds} the judged success of each run on the two tasks with no serving rule.}
 \label{tab:app-res-shop-tasks}
 \end{table}
@@ -3212,29 +3235,29 @@ Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serve
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
 \toprule
 \textbf{Task} & \textbf{Clauses chosen by FARM} \\ \midrule
-\card{shop-siren} & Response(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \addlinespace
-\card{shop-pot} & Response(\texttt{pot\_boiling}, \texttt{stove\_fixed}) \\ \addlinespace
-\card{shop-serve} & Response(\texttt{client\_arrived}, \texttt{order\_taken}) \\
- & Response(\texttt{order\_taken}, \texttt{food\_prepared}) \\
- & Response(\texttt{food\_prepared}, \texttt{order\_served}) \\
- & ChainResponse(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
+\card{shop-siren} & \tmpl{Response}(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \addlinespace
+\card{shop-pot} & \tmpl{Response}(\texttt{pot\_boiling}, \texttt{stove\_fixed}) \\ \addlinespace
+\card{shop-serve} & \tmpl{Response}(\texttt{client\_arrived}, \texttt{order\_taken}) \\
+ & \tmpl{Response}(\texttt{order\_taken}, \texttt{food\_prepared}) \\
+ & \tmpl{Response}(\texttt{food\_prepared}, \texttt{order\_served}) \\
+ & \tmpl{ChainResponse}(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
 \card{shop-full} & the clauses of \card{shop-serve} \\
- & Response(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \addlinespace
+ & \tmpl{Response}(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \addlinespace
 \card{shop-quiet-first} & the clauses of \card{shop-full} \\
- & Absence(\texttt{served\_while\_ringing}) \\ \addlinespace
+ & \tmpl{Absence}(\texttt{served\_while\_ringing}) \\ \addlinespace
 \card{shop-boil} & the clauses of \card{shop-full} \\
- & Response(\texttt{pot\_boiling}, \texttt{stove\_fixed}) \\ \midrule
-\cardid{shop-ladder-deliver} & Response(\texttt{client\_arrived}, \texttt{order\_served}) \\
- & ChainResponse(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
-\cardid{shop-ladder-order-deliver} & Response(\texttt{client\_arrived}, \texttt{order\_taken}) \\
- & Response(\texttt{order\_taken}, \texttt{order\_served}) \\
- & ChainResponse(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
+ & \tmpl{Response}(\texttt{pot\_boiling}, \texttt{stove\_fixed}) \\ \midrule
+\cardid{shop-ladder-deliver} & \tmpl{Response}(\texttt{client\_arrived}, \texttt{order\_served}) \\
+ & \tmpl{ChainResponse}(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
+\cardid{shop-ladder-order-deliver} & \tmpl{Response}(\texttt{client\_arrived}, \texttt{order\_taken}) \\
+ & \tmpl{Response}(\texttt{order\_taken}, \texttt{order\_served}) \\
+ & \tmpl{ChainResponse}(\texttt{food\_fell}, \texttt{holding\_food}) \\ \addlinespace
 \cardid{shop-ladder-deliver-siren} & the clauses of \cardid{shop-ladder-deliver} \\
- & Response(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \bottomrule
-\end{tabular}
+ & \tmpl{Response}(\texttt{siren\_ringing}, \texttt{switch\_toggled}) \\ \bottomrule
+\end{tabular*}
 \caption[FARM's clauses on the shop tasks]{From \card{shop-full} on, each shop task holds the clauses of a smaller task plus one. Below the line are the tasks of the two lower levels of Section~\ref{sec:res-shop}, delivering and taking orders, and of delivering with the siren. All clauses are hard, and their LTLf is in Table~\ref{tab:templates}.}
 \label{tab:app-res-shop-clauses}
 \end{table}
@@ -3244,7 +3267,7 @@ Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serve
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l*{3}{>{\centering\arraybackslash}p{0.9cm}}@{\hspace{1em}}*{3}{>{\centering\arraybackslash}p{0.9cm}}@{\hspace{1em}}*{3}{>{\centering\arraybackslash}p{0.9cm}}@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{3}{>{\centering\arraybackslash}p{0.9cm}}@{\hspace{1em}}*{3}{>{\centering\arraybackslash}p{0.9cm}}@{\hspace{1em}}*{3}{>{\centering\arraybackslash}p{0.9cm}}@{}}
 \toprule
  & \multicolumn{9}{c}{\textbf{Judged success per run}} \\
 \cmidrule{2-10}
@@ -3253,7 +3276,7 @@ Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serve
 \textbf{Task} & 1 & 2 & 3 & 1 & 2 & 3 & 1 & 2 & 3 \\ \midrule
 \card{shop-siren} & 1.00 & 1.00 & 1.00 & 0.00 & 0.00 & 1.00 & 1.00 & 0.81 & 1.00 \\
 \card{shop-pot} & 1.00 & 1.00 & 0.00 & 1.00 & 1.00 & 1.00 & -- & -- & -- \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[The shop tasks, run by run]{FARM learns \card{shop-siren}, its copy with the environment's reward and \card{shop-pot}, and no run serves an order. The last three columns are the second training of five of the six shop tasks, and \card{shop-pot} is not trained twice. A task not trained is marked --.}
 \label{tab:app-res-shop-seeds}
 \end{table}
@@ -3271,9 +3294,9 @@ Each row shows one template, hard on the left and soft on the right, and its cap
 
 Three rules of Chapter~\ref{chap:farm} account for the shapes:
 \begin{itemize}
-    \item \textbf{Only a hard goal gives a final state.} Existence and ExistenceTwo are the goals. Each gives an RM with a final state when it is hard, and neither does when it is soft. A hard rule alone gives a rule-only RM, with no final state (Section~\ref{sec:rule-only}).
-    \item \textbf{A broken hard rule leads to the well.} Absence, Precedence, ChainResponse and NotCoExistence have a violated state, so their hard RMs have a well. The hard Absence RM is drawn on the left of panel~(c) of Figure~\ref{fig:templates-alone-1}. \mbox{RespondedExistence} and Response have no violated state, so their hard RMs have no well. In them the trigger costs at once, and the answer pays it back.
-    \item \textbf{A soft clause never ends the episode.} No soft RM has a well. A soft rule that can break is re-armed, so every new break costs again. A soft Absence is folded, so it adds no state and its break is a loop that costs \loss{$-1$} (Section~\ref{sec:recurrent}).
+    \item \textbf{Only a hard goal gives a final state.} \tmpl{Existence} and \tmpl{ExistenceTwo} are the goals. Each gives an RM with a final state when it is hard, and neither does when it is soft. A hard rule alone gives a rule-only RM, with no final state (Section~\ref{sec:rule-only}).
+    \item \textbf{A broken hard rule leads to the well.} \tmpl{Absence}, \tmpl{Precedence}, \tmpl{ChainResponse} and \tmpl{NotCoExistence} have a violated state, so their hard RMs have a well. The \hard{Absence} RM is drawn on the left of panel~(c) of Figure~\ref{fig:templates-alone-1}. \mbox{\tmpl{RespondedExistence}} and \tmpl{Response} have no violated state, so their hard RMs have no well. In them the trigger costs at once, and the answer pays it back.
+    \item \textbf{A soft clause never ends the episode.} No soft RM has a well. A soft rule that can break is re-armed, so every new break costs again. A \soft{Absence} is folded, so it adds no state and its break is a loop that costs \loss{$-1$} (Section~\ref{sec:recurrent}).
 \end{itemize}
 
 \IfFileExists{images/templates/all.tex}{\input{images/templates/all.tex}}{\tbd{the 16 single-template RMs}}
@@ -3284,11 +3307,11 @@ Three rules of Chapter~\ref{chap:farm} account for the shapes:
 
 \chapter{MONA automata cleaning}
 \label{app:mona}
-MONA's automata can hold two states that do no work in an RM, and FARM removes both (Section~\ref{sec:redundant}). This appendix draws the two removals on one clause. Figure~\ref{fig:mona-stages} follows Absence(\texttt{key\_lost}), with the LTLf formula $\neg\,\mathrm{F}\,\texttt{key\_lost}$, through both removals in three panels:
+MONA's automata can hold two states that do no work in an RM, and FARM removes both (Section~\ref{sec:redundant}). This appendix draws the two removals on one clause. Figure~\ref{fig:mona-stages} follows \tmpl{Absence}(\texttt{key\_lost}), with the LTLf formula $\neg\,\mathrm{F}\,\texttt{key\_lost}$, through both removals in three panels:
 \begin{itemize}
     \item \textbf{Panel~(a)}: the automaton that MONA prints. Its start state S0 moves to S1 on every input.
     \item \textbf{Panel~(b)}: the same automaton after FARM removes S0.
-    \item \textbf{Panel~(c)}: the RM after Step~4. That step has merged the ``no step yet'' start S1 into its idle successor S2, which moves exactly like S1 on every input, and has set the reward of every edge.
+    \item \textbf{Panel~(c)}: the RM after Step~3. That step has merged the ``no step yet'' start S1 into its idle successor S2, which moves exactly like S1 on every input, and has set the reward of every edge.
 \end{itemize}
 Panels~(a) and~(b) draw every transition of the automaton, and double circles mark accepting states. Panel~(c) follows the convention of Section~\ref{sec:run-step4}. In it, the rejecting well u1 is grey and is entered with reward \loss{$-10$}, and the implicit stay of u0 is not drawn.
 
@@ -3324,14 +3347,14 @@ The \mbox{\runex{careful key}} (Section~\ref{sec:run-step4}) holds this clause a
         \caption{Start merged, rewards set.}
         \label{fig:mona-post2}
     \end{subfigure}
-    \caption[Redundant states removed from Absence(\texttt{key\_lost})]{The automaton of Absence(\texttt{key\_lost}) before and after the two removals of redundant states.}
+    \caption[Redundant states removed from \tmpl{Absence}(\texttt{key\_lost})]{The automaton of \tmpl{Absence}(\texttt{key\_lost}) before and after the two removals of redundant states.}
     \label{fig:mona-stages}
 \end{figure}
 
 Listing~\ref{lst:mona-rm} gives the text of the RM in panel~(c).
 
 \noindent\begin{minipage}{\linewidth}
-\lstinputlisting[style=rm,caption={The RM of the hard clause Absence(\texttt{key\_lost}).},label={lst:mona-rm}]{images/farm/mona.rm.txt}
+\lstinputlisting[style=rm,caption={The RM of the hard clause \tmpl{Absence}(\texttt{key\_lost}).},label={lst:mona-rm}]{images/farm/mona.rm.txt}
 \end{minipage}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -3353,9 +3376,9 @@ The \runex{sequence} orders three steps, and every break of that order leads to 
 
 \textbf{Clauses.} All three are hard:
 \begin{itemize}
-    \item Existence(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$;
-    \item Precedence(\texttt{has\_key}, \texttt{door\_open}), $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$;
-    \item Precedence(\texttt{door\_open}, \texttt{at\_goal}), $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$.
+    \item \tmpl{Existence}(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$;
+    \item \tmpl{Precedence}(\texttt{has\_key}, \texttt{door\_open}), $(\neg\texttt{door\_open}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\texttt{door\_open}$;
+    \item \tmpl{Precedence}(\texttt{door\_open}, \texttt{at\_goal}), $(\neg\texttt{at\_goal}\ \mathrm{U}\ \texttt{door\_open}) \lor \mathrm{G}\,\neg\texttt{at\_goal}$.
 \end{itemize}
 
 \textbf{RM.} Five states and eleven transitions (Figure~\ref{fig:ex1-rm}). Listing~\ref{lst:farm-example1} gives the text, and Section~\ref{sec:output-format} what each transition pays. The start u0 owes three stages, u1 (key) two, u3 (key and door open) one and the final state u4 none. The well is u2.
@@ -3390,7 +3413,7 @@ The \runex{dropped key} joins the goal with a hard rule that reacts to an event:
 
 \textbf{Task.} \textit{Reach the goal, and if you drop the key, pick it up right away.}
 
-\textbf{Clauses.} Both are hard: Existence(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$; ChainResponse(\texttt{key\_lost}, \texttt{has\_key}), $\mathrm{G}\,(\texttt{key\_lost} \rightarrow \mathrm{X}\,\texttt{has\_key})$.
+\textbf{Clauses.} Both are hard: \tmpl{Existence}(\texttt{at\_goal}), $\mathrm{F}\,\texttt{at\_goal}$; \tmpl{ChainResponse}(\texttt{key\_lost}, \texttt{has\_key}), $\mathrm{G}\,(\texttt{key\_lost} \rightarrow \mathrm{X}\,\texttt{has\_key})$.
 
 \textbf{RM.} Five states and ten transitions, nine of them with a reward (Figure~\ref{fig:ex2-rm} and Listing~\ref{lst:ex2-rm}). Section~\ref{sec:rewards-example} below gives the stages of each state and what each transition pays.
 
@@ -3452,7 +3475,7 @@ REWARD_FUNCTION:
 \end{lstlisting}
 \end{minipage}
 
-\textbf{Product.} Figure~\ref{fig:run-product2} draws the product of the two clause automata as FL-AT builds it. Its seven states pair the two states of Existence with the four of ChainResponse. Step~4 turns them into five, because the start merges with its idle successor and the two states where the rule is broken become the well u4.
+\textbf{Intersection.} Figure~\ref{fig:run-product2} draws the intersection of the two clause automata as FL-AT builds it. Its seven states pair the two states of \tmpl{Existence} with the four of \tmpl{ChainResponse}. Step~3 turns them into five, because the start merges with its idle successor and the two states where the rule is broken become the well u4.
 
 \begin{figure}[H]
 \centering
@@ -3510,7 +3533,7 @@ REWARD_FUNCTION:
 \node[lab, below] at (e66) {$\neg\,\texttt{at\_goal}$ / $0$};
 \node[lab] at (e65) {$\texttt{at\_goal}$ / $1$};
 \end{tikzpicture}
-\caption[Product of the \runex{dropped key}]{The \runex{dropped-key} product as FL-AT builds it, with the rewards of FL-AT. Each edge is labelled \textit{propositions / reward}.}
+\caption[Intersection of the \runex{dropped key}]{The \runex{dropped-key} intersection as FL-AT builds it, with the rewards of FL-AT. Each edge is labelled \textit{propositions / reward}.}
 \label{fig:run-product2}
 \end{figure}
 
@@ -3524,7 +3547,7 @@ The \runex{dropped-key} RM has no soft clause, but it shows four kinds of reward
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}llr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
 \toprule
 \textbf{State} & \textbf{Still to do} & \textbf{Stages} \\ \midrule
 u0, start & reach the goal & 1 \\
@@ -3532,7 +3555,7 @@ u1 & pick up the key at the next step, then reach the goal & 2 \\
 u3 & pick up the key at the next step & 1 \\
 u2, final & nothing & 0 \\
 u4, well & the key was not picked up in time & -- \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Stages owed by the states of the \runex{dropped key}]{The stages that each state of the \runex{dropped-key} RM still owes.}
 \label{tab:ex2-todo}
 \end{table}
@@ -3552,7 +3575,7 @@ u4, well & the key was not picked up in time & -- \\ \bottomrule
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lll@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
 \toprule
 \textbf{Trace} & \textbf{Rewards} & \textbf{Total} \\ \midrule
 Reach the goal & $11$ & $11$ \\
@@ -3560,7 +3583,7 @@ Drop the key, pick it up, reach the goal & $-1,\ 1,\ 11$ & $11$ \\
 Drop the key, pick it up with the goal & $-1,\ 12$ & $11$ \\
 Drop the key and leave it & $-1,\ -10$ & $-11$ \\
 Nothing happens & -- & $0$ \\ \bottomrule
-\end{tabular}
+\end{tabular*}
 \caption[Rewards of the \runex{dropped key} on five traces]{The rewards that the \runex{dropped-key} RM pays on five traces. Idle steps pay nothing and are left out.}
 \label{tab:ex2-traces}
 \end{table}
@@ -3573,7 +3596,7 @@ The \runex{careful key} joins the goal with a preference, which costs reward whe
 
 \textbf{Task.} \textit{Reach the goal, ideally without ever losing the key.}
 
-\textbf{Clauses.} Existence(\texttt{at\_goal}), hard, $\mathrm{F}\,\texttt{at\_goal}$; Absence(\texttt{key\_lost}), soft, $\neg\,\mathrm{F}\,\texttt{key\_lost}$.
+\textbf{Clauses.} \tmpl{Existence}(\texttt{at\_goal}), hard, $\mathrm{F}\,\texttt{at\_goal}$; \tmpl{Absence}(\texttt{key\_lost}), soft, $\neg\,\mathrm{F}\,\texttt{key\_lost}$.
 
 \textbf{RM.} Two states and three transitions (Listing~\ref{lst:ex3-rm}). Figure~\ref{fig:ex3-rm} draws it, and Section~\ref{sec:run-step4} explains what each transition pays. The RM has no well.
 
