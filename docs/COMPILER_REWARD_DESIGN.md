@@ -218,7 +218,7 @@ the rest.
   `PROGRESS_REWARD * min(0, Phi(source) - Phi(start))`, added to the well charge, the finite end
   charge of the leaving state and the promise cost (the step limit's worth since 2026-11-20, see
   the promise cost decision). `Phi` is the potential `_progress` already
-  uses and `start` the machine's real start (after `_drop_pre_step_start`), so a hard break totals
+  uses and `start` the machine's real start (after `_merge_start_state`), so a hard break totals
   the well charge plus the end charge of the state it leaves whatever came before (doorkey with lava
   after one and two steps: -10 and -10; `~p3` from the progress state: -98.0959 after +2). The clamp
   `min(0, ...)` takes back the progress since the start (the potential difference) and never pays a charge back: a hard `Response` trigger that
@@ -248,10 +248,13 @@ the rest.
 - **[run + decision] The duplicate start is dropped, so an idle first step pays 0.** MONA gives
   each rule clause a "no step yet" start state that is left on the first step and never re-entered.
   On every input it goes where the state after an idle step goes, so the product carried one extra
-  start that would sit one step further from the goal and pay +0.1 for doing nothing. After the hard
-  passes, `_drop_pre_step_start` removes that start and makes its idle successor the start, but only
-  when nothing re-enters it, the successor is neither the well nor a final, and both states go to
-  the same state on every valuation; otherwise the RM is left as is. Same machine, one state fewer:
+  start that would sit one step further from the goal and pay +0.1 for doing nothing. Since
+  2026-11-29 `_merge_start_state` removes that start from each clause DFA, right after the
+  completeness check, and makes its idle successor the start, but only when nothing re-enters it,
+  the successor is neither the start nor a violated state, and both states go to the same state on
+  every valuation; otherwise the DFA is left as is. The chain weights are read from MONA's DFAs
+  before that merge: `_forced_propositions` skips the DFA's start, and after the merge the start is
+  the real state that opens a chained rule. Same machine, one state fewer:
   19 of the 25 T2.1 RMs (every task with a rule clause) lost exactly that state, with every reward
   and walk total unchanged (`samples/start_merge_check.py`, 25/25). This replaced an earlier fix
   that only gave the start its successor's progress score.

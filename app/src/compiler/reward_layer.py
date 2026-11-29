@@ -137,12 +137,7 @@ class RewardSwitches:
 
 
 def build_reward_machine(
-    dfas: Sequence[dict],
-    soft: Sequence[bool],
-    switches: RewardSwitches | None = None,
-    *,
-    merge_start_per_clause: bool = False,
-    merge_start_late: bool = True,
+    dfas: Sequence[dict], soft: Sequence[bool], switches: RewardSwitches | None = None
 ) -> RewardLayerResult:
     """Compile the clause DFAs into one Reward Machine with hard pruning and rewards.
 
@@ -156,10 +151,9 @@ def build_reward_machine(
     the environment ends the episode; without it the runtime pays the flat time-limit penalty on
     a truncated step that did not terminate, and nothing on a termination. The other
     ``switches`` default to the ``Configuration`` class defaults. With ``minimize_machine`` the
-    priced states that no step sequence can tell apart are merged into one.
-    Experiment switches (branch ``exp/start-merge-early``): ``merge_start_per_clause`` merges each
-    clause DFA's "no step yet" start into its idle twin before anything else (``_merge_clause_start``);
-    ``merge_start_late`` (on) runs ``_drop_pre_step_start`` on the product.
+    priced states that no step sequence can tell apart are merged into one. Each clause DFA that
+    MONA gave a "no step yet" start loses it first (``_merge_start_state``), so an idle first step
+    pays like any other idle step.
     Raises ``ValueError`` on a non-total DFA, conflicting clauses, a positive reward cycle, or
     a ``hard_ceiling`` that prices repeating soft breaks or a promise cost that charges a hard
     break without a ``step_limit``.
@@ -172,22 +166,19 @@ def build_reward_machine(
 
     for index, dfa in enumerate(dfas):
         _check_complete(index, dfa)
-    if merge_start_per_clause:
-        dfas = [_merge_clause_start(dfa) for dfa in dfas]
+    # The chain weights read the DFAs as MONA gave them: once merged, the start is a real state
+    # (see ``_forced_propositions``) and the hand-offs that open a chained rule would be lost.
+    chain_weights = _chain_weights(dfas)
+    dfas = [_merge_start_state(dfa) for dfa in dfas]
 
     hard_clauses = [index for index, is_soft in enumerate(soft) if not is_soft]
     soft_clauses = [index for index, is_soft in enumerate(soft) if is_soft]
     hard_goal = any(_is_goal(dfas[index]) for index in hard_clauses)
 
     rearm = [switches.recurrent_soft_penalty and is_soft for is_soft in soft]
-    product = _clause_product(dfas, rearm, switches.fold_soft_absence)
+    product = _clause_product(dfas, chain_weights, rearm, switches.fold_soft_absence)
     edges, finals = _prune_by_hard_clauses(product, hard_clauses, hard_goal)
-    initial, edges = (
-        _drop_pre_step_start(edges, product, finals)
-        if merge_start_late
-        else (product.initial, edges)
-    )
-    product = replace(product, initial=initial)  # the progress refund reads the real start
+    initial = product.initial
     priced, paying = _price_edges(edges, product, finals, soft_clauses, switches)
     if switches.minimize_machine:
         initial, priced = _merge_equivalent(initial, priced, product, finals, soft_clauses)
@@ -380,8 +371,10 @@ def _forced_propositions(dfa: dict, closing: bool) -> set[str]:
     """The propositions every closing (or, if not ``closing``, opening) edge of the DFA forces true.
 
     A closing edge takes the rule from pending to satisfied; an opening one takes it from not
-    pending to pending. The DFA's own start state is skipped: it is the duplicate start that
-    ``_drop_pre_step_start`` drops. A rule that different events can close or open forces
+    pending to pending. The DFA's own start state is skipped: it is MONA's "no step yet" duplicate,
+    and the state after an idle step repeats its edges. That holds for MONA's DFA only: once
+    ``_merge_start_state`` makes that state the start, skipping it would drop the edge that opens
+    a rule, so callers pass MONA's DFAs. A rule that different events can close or open forces
     nothing, so it hands off to no one.
     """
     alphabet = sorted(dfa["alphabet"])
@@ -414,7 +407,8 @@ def _chain_weights(dfas: Sequence[dict]) -> list[int]:
     """One weight per clause: 1 plus the weights of every clause that closing it opens.
 
     Clause ``i`` hands off to clause ``j`` when a proposition that closes ``i`` also opens ``j``.
-    Hand-off cycles are collapsed, so a cycle counts once.
+    Hand-off cycles are collapsed, so a cycle counts once. Takes the DFAs as MONA gave them
+    (``_forced_propositions``).
     """
     closing = [_forced_propositions(dfa, closing=True) for dfa in dfas]
     opening = [_forced_propositions(dfa, closing=False) for dfa in dfas]
@@ -446,7 +440,9 @@ def _open_steps(dfa: dict, by_state: dict[str, ClauseState], weight: int) -> dic
     }
 
 
-def _clause_product(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> _Product:
+def _clause_product(
+    dfas: Sequence[dict], chain_weights: Sequence[int], rearm: Sequence[bool], fold: bool
+) -> _Product:
     # Labels come from the original DFAs: the re-armed state would read as pending, and its
     # break would never be paid.
     clause_labels = [_clause_labels(dfa) for dfa in dfas]
@@ -465,9 +461,7 @@ def _clause_product(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> 
             dfas, copies, clause_labels, rearm, strict=True
         )
     ]
-    # Steps are measured on the DFAs the product uses, before FL-AT touches them. Chain weights
-    # come from the original DFAs, like the labels.
-    chain_weights = _chain_weights(dfas)
+    # Steps are measured on the DFAs the product uses, before FL-AT touches them.
     clause_steps = [
         _open_steps(used, by_state, weight)
         for used, by_state, weight in zip(copies, clause_labels, chain_weights, strict=True)
@@ -573,18 +567,25 @@ def _redirect(edges: Iterable[_Edge], targets: set[str]) -> list[_Edge]:
 # ======================================================================================
 
 
-def _merge_clause_start(dfa: dict) -> dict:
+def _merge_start_state(dfa: dict) -> dict:
     """Return ``dfa`` without MONA's "no step yet" start when it is a twin of its idle successor.
 
-    The same test as ``_drop_pre_step_start`` on one clause: nothing re-enters the start and it
-    goes to the same state as its idle successor on every input. Then the successor becomes the
-    start, keeping its own acceptance; the old start goes with its own. The input is not changed.
+    A twin has nothing re-entering it and goes to the same state as its idle successor on every
+    input, and the successor is not the start itself or a violated state. Then the successor
+    becomes the start, keeping its own acceptance; the old start goes with its own. The input is
+    not changed. Without the merge the start would sit one step further from done, and an idle
+    first step would pay progress. No catalog template is broken by an idle step, so the merge
+    changes no other reward.
     """
     start = dfa["initial_state"]
     alphabet = sorted(dfa["alphabet"])
     edges = _dfa_edges(dfa)
     idle = _quiet_destination(edges, start, alphabet)
-    if idle == start or any(destination == start for _, _, destination in edges):
+    if (
+        idle == start
+        or any(destination == start for _, _, destination in edges)
+        or _clause_labels(dfa)[idle] is ClauseState.VIOLATED
+    ):
         return dfa
 
     for values in itertools.product((False, True), repeat=len(alphabet)):
@@ -602,31 +603,6 @@ def _merge_clause_start(dfa: dict) -> dict:
         key: destination for key, destination in dfa["transitions"].items() if key[0] != start
     }
     return merged
-
-
-def _drop_pre_step_start(
-    edges: list[_Edge], product: _Product, finals: set[str]
-) -> tuple[str, list[_Edge]]:
-    """Return the start state and the edges, without MONA's "no step yet" start when it is a twin.
-
-    A rule clause gives the product a start that nothing re-enters and that goes to the same
-    state as its idle successor on every input. Then the successor becomes the start and the old
-    start and its edges are dropped; otherwise nothing changes. Rewards stay the same because no
-    catalog template is broken by an idle step, so the soft terms price both states alike.
-    """
-    start = product.initial
-    alphabet = sorted(product.alphabet)
-    idle = _quiet_destination(edges, start, alphabet)
-    if idle in {start, _WELL} or idle in finals or any(edge.destination == start for edge in edges):
-        return start, edges
-
-    for values in itertools.product((False, True), repeat=len(alphabet)):
-        valuation = dict(zip(alphabet, values, strict=True))
-        if _destination(edges, start, alphabet, valuation) != _destination(
-            edges, idle, alphabet, valuation
-        ):
-            return start, edges
-    return idle, [edge for edge in edges if edge.source != start]
 
 
 # ======================================================================================
