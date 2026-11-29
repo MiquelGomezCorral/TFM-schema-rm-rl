@@ -902,7 +902,7 @@ def _graph_elements(machine: RewardMachineStructure) -> list:
 
 def _result_summary(result: CompilationResult, output_path: Path) -> list:
     """Describe one completed output: its path, task, compile warnings and artifacts."""
-    rows = [_summary_row("Output", output_path), _summary_row("Task", result.proposal.task)]
+    rows = [_summary_row("Output", output_path), _summary_row("Task", result.task_clauses.task)]
     rows.extend(_summary_row("Warning", warning) for warning in result.warnings)
     if result.bundle_path:
         rows.append(_summary_row("Bundle", result.bundle_path))

@@ -26,18 +26,18 @@ from src.models import EnvironmentDescription
 BUILDER = Path("experiments/benchmark/scripts/build_forcing_bundles.py")
 
 
-def proposal_of(task, expect):
+def task_clauses_of(task, expect):
     spec = importlib.util.spec_from_file_location(BUILDER.stem, BUILDER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.proposal_of(task, expect)
+    return module.task_clauses_of(task, expect)
 
 
 def main() -> None:
     tasks, card_id, labeling, out = sys.argv[1:]
     card = next(c for c in load_cards(Path(tasks)).cards if c.id == card_id)
     environment = EnvironmentDescription.from_file(card.env["description"], code=True)
-    proposal = proposal_of(card.task, card.expect)
+    proposal = task_clauses_of(card.task, card.expect)
     dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in proposal.clauses)
     switches = RewardSwitches(
         step_limit=gym_step_limit(card.env["gym_id"], **(card.env.get("env_kwargs") or {}))

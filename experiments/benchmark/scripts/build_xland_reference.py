@@ -16,7 +16,7 @@ import argparse
 from dataclasses import asdict
 from pathlib import Path
 
-from build_forcing_bundles import proposal_of
+from build_forcing_bundles import task_clauses_of
 from flat_tool import compile_dfa
 from render_xland import truth_expressions
 
@@ -36,12 +36,12 @@ SUITE = Path("experiments/benchmark/xland")
 def build_card(card, destination: Path, *, overwrite: bool) -> Path:
     """Compile one card, add its labeling, and save the bundle."""
     environment = EnvironmentDescription.from_file(card.env["description"], code=True)
-    proposal = proposal_of(card.task, card.expect)
-    dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in proposal.clauses)
+    task_clauses = task_clauses_of(card.task, card.expect)
+    dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in task_clauses.clauses)
     switches = RewardSwitches(
         step_limit=gym_step_limit(card.env["gym_id"], **card.env.get("env_kwargs", {}))
     )
-    result = build_compilation_result(environment, proposal, dfas, switches)
+    result = build_compilation_result(environment, task_clauses, dfas, switches)
     truth = truth_expressions(Ruleset.decode(RULESETS[card.env["env_kwargs"]["ruleset"]]))
     used = sorted({name for _, propositions, _ in card.expect for name in propositions})
     labeling = "\n".join(f"def {name}(env):\n    return {truth[name]}\n" for name in used)

@@ -32,14 +32,14 @@ from src.arm_fm.runtime import RewardMachineRuntime
 from src.compiler import (
     CompilationResult,
     PaperRewardMachine,
-    Proposal,
     RewardSwitches,
-    compile_dfas,
+    TaskClauses,
     evaluate_boolean_guard,
     parse_boolean_guard,
     serialize_paper_reward_machine,
+    translate_formulas,
 )
-from src.compiler.reward_layer import clause_labels, hard_break_charge
+from src.compiler.rm_refinement import hard_break_price, progress_marks
 from src.config import Configuration
 
 HERE = Path(__file__).resolve().parent
@@ -60,7 +60,7 @@ class Rebuilt:
     """What the frozen code builds from the clauses a bundle stores."""
 
     bundle: ArtifactBundle
-    proposal: Proposal
+    proposal: TaskClauses
     dfas: tuple[dict, ...]
     switches: RewardSwitches
     result: CompilationResult
@@ -78,7 +78,7 @@ def rebuild(bundle_dir: Path) -> Rebuilt:
     CONFIG.bundle = bundle_dir
     bundle = load_bundle(bundle_dir)
     environment, proposal = _stored_task(CONFIG, bundle)
-    dfas = tuple(compile_dfas(proposal, CONFIG))
+    dfas = tuple(translate_formulas(proposal, CONFIG))
     switches = _recorded_switches(bundle)
     result, machine = _build(environment, proposal, dfas, switches)
 
@@ -133,7 +133,7 @@ def clause_rows(built: Rebuilt) -> list[dict]:
                 "ltlf": readable(clause.ltlf_formula),
                 "dfa_states": len(dfa["states"]),
                 "dfa_accepting": sorted(dfa["accepting_states"]),
-                "dfa_labels": {s: str(label) for s, label in sorted(clause_labels(dfa).items())},
+                "dfa_labels": {s: str(label) for s, label in sorted(progress_marks(dfa).items())},
             }
         )
     return rows
@@ -455,7 +455,7 @@ def main() -> None:
     assert len(walked) == len(trace["notes"]), "one note per trace step"
     report.append(f"trace of {len(walked)} steps equals the layer's own transitions: OK")
 
-    well_charge = hard_break_charge(
+    well_charge = hard_break_price(
         settings.soft_break_cost, settings.gamma, settings.step_limit, settings.soft_breaks_per_step
     )
     well_pays = {e.reward for e in machine.transitions if e.destination in machine.rejecting_states}

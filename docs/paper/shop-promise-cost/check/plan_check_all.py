@@ -21,7 +21,7 @@ from scripts.ablate_rm import _build, _recorded_switches, _stored_task
 from src.benchmark import load_cards
 from src.benchmark.plan_check import check_card_plans
 from src.benchmark.traces import find_bundles, load_machine_bundle
-from src.compiler import compile_dfas, serialize_paper_reward_machine
+from src.compiler import serialize_paper_reward_machine, translate_formulas
 from src.config import Configuration
 
 SEED = 42
@@ -32,7 +32,7 @@ def judgment_off(ref, bundle):
     """The bundle with its machine rebuilt with the end judgment off; also whether the control held."""
     CONFIG = Configuration(bundle=ref.path)
     environment, proposal = _stored_task(CONFIG, bundle)
-    dfas = compile_dfas(proposal, CONFIG)
+    dfas = translate_formulas(proposal, CONFIG)
     recorded = _recorded_switches(bundle)
     _, control = _build(environment, proposal, dfas, recorded)
     same = serialize_paper_reward_machine(control) == (ref.path / "reward_machine.txt").read_text(

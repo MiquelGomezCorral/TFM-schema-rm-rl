@@ -88,15 +88,15 @@ def _bundle_facts(ref: BundleRef, card: Card | None) -> dict[str, Any]:
 def machine_facts(bundle: ArtifactBundle) -> dict[str, Any]:
     """States, transitions, reward values, wells, accepting states and node labels of the RM.
 
-    ``reward_values`` are the transition rewards, ``end_charges`` what the end judgment charges
-    an episode that ends open; ``reward_signs`` classifies both.
+    ``reward_values`` are the transition rewards, ``end_charges`` the end judgment's penalties
+    for an episode that ends open; ``reward_signs`` classifies both.
     """
     machine = bundle.reward_machine
     judgment = machine.judgment
     rewards = sorted({float(transition.reward) for transition in machine.transitions})
-    # What an episode that ends in a state with open promises is charged, beside the transitions.
-    end_charges = (
-        sorted({float(judgment.end_charge(state)) for state, _, _ in judgment.pending})
+    # The penalties of an episode that ends in a state with open promises, beside the transitions.
+    end_penalties = (
+        sorted({float(judgment.end_penalty(state)) for state, _, _ in judgment.pending})
         if judgment
         else []
     )
@@ -111,9 +111,9 @@ def machine_facts(bundle: ArtifactBundle) -> dict[str, Any]:
         "transitions": len(machine.transitions),
         "else_transitions": sum(transition.is_else for transition in machine.transitions),
         "reward_values": rewards,
-        "end_charges": end_charges,
+        "end_charges": end_penalties,
         "reward_signs": (
-            "also negative" if any(r < 0 for r in [*rewards, *end_charges]) else "positive only"
+            "also negative" if any(r < 0 for r in [*rewards, *end_penalties]) else "positive only"
         ),
         "propositions": list(bundle.labeling_propositions),
         "node_labels": dict(bundle.state_descriptions),
@@ -138,12 +138,12 @@ def clause_status(stored: list[list[Any]] | None, card: Card) -> str:
     against the output. ``also_ok`` is one listed alternative. ``equivalent`` is another clause list
     that states the same task as one of those answers (``_same_task``), such as an ``Existence`` the
     other clauses already force: it counts as right like ``exact`` and ``also_ok``, and the status
-    shows which machines needed the check. The current rule keeps a stated order even when the world
-    forces it and never adds an unstated one from environment facts.
+    shows which machines needed the check. The current rule keeps a stated order even when the
+    environment forces it and never adds an unstated one from environment facts.
     """
     if stored is None:
         return "missing"
-    # A Counter keeps a repeated clause: the reward compiler prices each copy.
+    # A Counter keeps a repeated clause: the reward compiler rewards each copy.
     clauses = Counter((template, tuple(names), priority) for template, names, priority in stored)
     expected = Counter(card.expect)
     required = Counter(c for i, c in enumerate(card.expect) if i not in card.forced)
@@ -176,8 +176,8 @@ def _same_task(first: Counter[Clause], second: Counter[Clause], CONFIG: Configur
     Both lists must name the same propositions. Hard clauses are compared with hard and soft with
     soft, so a soft rule written as hard stays different. The hard clauses are compared as one
     conjunction of their pipeline LTLf (``ltlf_of``). The soft ones are paired one to one, repeats
-    counted, because the compiler prices each soft clause on its own: an extra implied soft rule or
-    a repeated one changes the soft-break pay.
+    counted, because the compiler rewards each soft clause on its own: an extra implied soft rule
+    or a repeated one changes the soft-break pay.
     """
     if _propositions(first) != _propositions(second):
         return False

@@ -25,7 +25,7 @@ from src.benchmark.cards import load_cards
 from src.benchmark.declare_judge import ltlf_of
 from src.benchmark.rm_facts import FARM, _normalized, clause_status
 from src.benchmark.traces import BundleRef, find_bundles
-from src.compiler import ClauseProposal, Proposal, compile_dfas
+from src.compiler import FormulaClause, TaskClauses, translate_formulas
 from src.config import Configuration, PriorityLevel
 from src.utils import ltlf_of as pattern_ltlf
 
@@ -57,17 +57,15 @@ def same_ltlf(first, second) -> bool:
 
 def machine_of(bundle, clauses):
     environment, stored = _stored_task(CONFIG, bundle)
-    proposal = Proposal(
+    proposal = TaskClauses(
         task=stored.task,
         clauses=tuple(
-            ClauseProposal(
-                f"{t}({', '.join(n)})", t, tuple(n), PriorityLevel(p), pattern_ltlf(t, n)
-            )
+            FormulaClause(f"{t}({', '.join(n)})", t, tuple(n), PriorityLevel(p), pattern_ltlf(t, n))
             for t, n, p in clauses
         ),
     )
     return _build(
-        environment, proposal, compile_dfas(proposal, CONFIG), _recorded_switches(bundle)
+        environment, proposal, translate_formulas(proposal, CONFIG), _recorded_switches(bundle)
     )[1]
 
 
@@ -115,7 +113,7 @@ def same_machine(first, second) -> dict:
                 "rewards": sorted(rewards),
             }
         charge = [
-            m.judgment.end_charge(s) if m.judgment else None for m, s in ((first, a), (second, b))
+            m.judgment.end_penalty(s) if m.judgment else None for m, s in ((first, a), (second, b))
         ]
         if charge[0] != charge[1]:
             rewards.add(f"{a}/{b} end charge {charge[0]} vs {charge[1]}")

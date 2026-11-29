@@ -38,7 +38,7 @@ metadata is justified.
 The catalogue defines semantics, not keywords. The examples are guidance for the
 language model; matching must be based on meaning and grounded propositions rather
 than exact wording. The model reads the same catalogue, with cue words and worked
-examples, from one prompt file that both the creator and the critic load:
+examples, from one prompt file that both the Generator and the Critic load:
 `app/src/prompts/compiler-rm/declare-templates.md`. Extend it there; a new template also
 needs an entry in `SUPPORTED_TEMPLATES` (`app/src/engines/structured.py`).
 
@@ -54,7 +54,7 @@ needs an entry in `SUPPORTED_TEMPLATES` (`app/src/engines/structured.py`).
 | `NotCoExistence(a,b)` | `F(a) -> !F(b)` | `a` and `b` never both happen. | "Never do both a and b". |
 
 All 8 are executable, each with a `hard` or `soft` priority. The formula is always IBM's; the
-priority only changes how the reward layer treats the clause (see
+priority only changes how RM refinement treats the clause (see
 `docs/COMPILER_REWARD_DESIGN.md`). Patterns outside IBM's set (`Always`, `Next`,
 `EventuallyAlways`) are not exposed.
 
@@ -135,13 +135,13 @@ from a sentence a person could also read the model's way. Write the reading you 
   sometimes needs its condition: "if you were carrying something, pick it back up".
 - A fact can already carry a condition. `key_lost` counts only while the door is closed, so "try
   not to both drop the key while the door is still closed and open the door" comes out as "try
-  not to drop the key" in a world where the door has to open.
+  not to drop the key" in an environment where the door has to open.
 
 The rewrites above are suggestions; the benchmark did not test them.
 
 When the benchmark scores a card, a rule set that differs from the card's answer still counts as
 right when it is a fair reading of the sentence and its machine still trains the task in the
-card's world. The model gets the environment description, so using what it knows about the world
+card's environment. The model gets the environment description, so using what it knows about the environment
 is fine. Such answers go in the card's `also_ok`.
 
 ## Tasks, clauses, and multiple Reward Machines
@@ -160,16 +160,16 @@ and shared subgoal representation, not from physically joining all task automata
 The structured output for a composite task is a list of 1–25 normalized clauses with
 conjunction semantics ("all hard clauses must hold"). Disjunction and arbitrary Boolean
 nesting remain unsupported; preferences are soft clauses. Each clause is compiled to its own
-DFA, then FL-AT builds the reachable product. If the task has a hard goal clause but no
+DFA, then FL-AT builds the reachable intersection. If the task has a hard goal clause but no
 reachable final state, it is rejected as having conflicting clauses rather than compiled
 into an RM that can never finish; a task with no hard goal clause compiles as rule-only.
 
 ## Reward semantics
 
-The reward layer computes every reward from the clause DFAs; the full rules and their sources are
+RM refinement computes every reward from the clause DFAs; the full rules and their sources are
 in `docs/COMPILER_REWARD_DESIGN.md`. In short: progress shaping pays `0.1` per step closer to the
 goal (the longest remaining path of each clause, summed; idle steps pay 0, cycles sum to 0), finishing pays `+1`, a hard
-violation enters one rejecting well (`-1` plus the end charge of the state it leaves, episode
+violation enters one rejecting well (`-1` plus the end penalty of the state it leaves, episode
 ends), a pending hard obligation blocks finishing, and each soft clause pays `-0.5` when it breaks and `-0.5` if still pending at the
 finish; keeping a soft clause earns nothing. LTLf cannot say "broken again", so by default
 (recurrent soft rules on, switched off with `--no-recurrent-soft-penalty`) a soft `Absence`,

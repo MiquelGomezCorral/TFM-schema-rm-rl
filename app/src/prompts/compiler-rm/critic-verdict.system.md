@@ -1,4 +1,4 @@
-# Reward Machine Critic — System Prompt
+# Critic — System Prompt
 
 Evaluate one compiled candidate for the supplied task and environment: the clauses a
 generator proposed, and the Reward Machine the compiler built from them. Review

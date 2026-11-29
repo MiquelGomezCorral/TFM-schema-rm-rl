@@ -177,11 +177,11 @@ def table(label: str, bundle_path: Path, card: Card, rows: list) -> dict:
 
 def build(card: Card, promise: bool, folder: Path) -> Path:
     """The card's expect at the default pricing over the level's step limit, gamma 0.995 (as the probes)."""
-    proposal_of = load_script(
+    task_clauses_of = load_script(
         Path("experiments/benchmark/scripts/build_forcing_bundles.py")
-    ).proposal_of
+    ).task_clauses_of
     environment = EnvironmentDescription.from_file(card.env["description"], code=True)
-    proposal = proposal_of(card.task, card.expect)
+    proposal = task_clauses_of(card.task, card.expect)
     dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in proposal.clauses)
     switches = RewardSwitches(
         step_limit=gym_step_limit(card.env["gym_id"], **(card.env.get("env_kwargs") or {})),

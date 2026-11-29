@@ -1,8 +1,18 @@
-"""Turn FL-AT's clause product into the task Reward Machine.
+"""RM refinement: turn the intersection of the clause DFAs into the task Reward Machine.
 
-FL-AT builds the synchronous product of the clause DFAs and says which DFA state each product
-state is in. Everything else lives here: hard pruning, the start merge, the rejecting well,
-finals, rewards and the reward checks. FL-AT's own rewards and accepting states are ignored.
+The file holds these thesis steps, with a section comment above the code of each:
+
+- Step 2.2 · Progress marking: state tagging (``_progress_marks``) and edge insertion
+  (``_rearm_violated``).
+- Step 2.3 · Intersection of DFAs (``_intersect_clauses``, which calls FL-AT).
+- Step 3 · RM refinement: Outcome marking (``_mark_outcomes``), RM simplification (folding a
+  soft Absence, merging the start state, minimisation), Reward assignment (``_assign_rewards``)
+  and the loop check of RM validation (``_has_rewarding_loop``). The order check of RM
+  validation is in ``src/arm_fm/pay_order.py``.
+
+FL-AT builds the synchronous intersection of the clause DFAs and says which DFA state each of
+its states is in. Everything else lives here; FL-AT's own rewards and accepting states are
+ignored.
 """
 
 import itertools
@@ -31,10 +41,10 @@ _FINAL = "F"
 _EPSILON = 1e-9
 
 
-class ClauseState(StrEnum):
-    """Where one clause's DFA stands: done, still open, or unable to accept again.
+class ProgressMark(StrEnum):
+    """The progress mark of a clause DFA state: done, still open, or unable to accept again.
 
-    The label belongs to the DFA state. A soft rule's violated state may still be left in the
+    The mark belongs to the DFA state. A soft rule's violated state may still be left in the
     Reward Machine when the recurrent soft penalty is on, unless ``fold_soft_absence`` folds it
     into a satisfied twin (``_violated_twins``).
     """
@@ -46,9 +56,9 @@ class ClauseState(StrEnum):
 
 # No soft clause pays a bonus for finishing while it holds; the key stays for the lookup.
 _FINISH_REWARD = {
-    ClauseState.SATISFIED: 0.0,
-    ClauseState.PENDING: Configuration.SOFT_PENDING_AT_FINISH_REWARD,
-    ClauseState.VIOLATED: 0.0,
+    ProgressMark.SATISFIED: 0.0,
+    ProgressMark.PENDING: Configuration.SOFT_PENDING_AT_FINISH_REWARD,
+    ProgressMark.VIOLATED: 0.0,
 }
 
 
@@ -59,20 +69,21 @@ class _Edge(NamedTuple):
 
 
 @dataclass(frozen=True)
-class _Product:
+class _Intersection:
     initial: str
     alphabet: set[str]
     edges: list[_Edge]
-    labels: dict[str, tuple[ClauseState, ...]]  # per product state, one label per clause
-    # per product state, the chain-weighted stages each clause still owes (what the end judgment counts)
+    marks: dict[str, tuple[ProgressMark, ...]]  # per intersection state, one mark per clause
+    # per intersection state, the chain-weighted stages each clause still owes
+    # (what the end judgment counts)
     open_steps: dict[str, tuple[int, ...]]
-    # per edge, the soft clauses it breaks that no label shows: their violated state was folded
+    # per edge, the soft clauses it breaks that no mark shows: their violated state was folded
     # into a twin (see ``_violated_twins``), so the destination reads as kept
     breaks: dict[_Edge, tuple[int, ...]]
 
 
 @dataclass(frozen=True)
-class RewardLayerResult:
+class RefinementResult:
     """The task Reward Machine, whether it has a hard goal, and the inert soft clauses.
 
     Soft clauses are listed by index; an inert one never changes a reward.
@@ -98,7 +109,7 @@ class RewardSwitches:
     ``hard_ceiling`` is on by default. Where soft rules repeat it needs ``step_limit``, the
     level's step limit: it prices the hard break above the discounted soft ceiling for ``gamma``
     and for ``soft_breaks_per_step``, how many soft rules can break on one step (see
-    ``hard_break_charge``). The manifest records all three, so a run can refuse a bundle priced
+    ``hard_break_price``). The manifest records all three, so a run can refuse a bundle priced
     for other values. Off, the hard break costs the flat ``Configuration.WELL_REWARD``.
     """
 
@@ -126,7 +137,7 @@ class RewardSwitches:
         """Whether the hard break is priced above a stream of soft breaks (the ceiling applies).
 
         It does where the ceiling is on and a soft rule's breaks repeat and cost something; any
-        other machine keeps the flat well charge.
+        other machine keeps the flat well price.
         """
         return (
             self.hard_ceiling
@@ -138,22 +149,22 @@ class RewardSwitches:
 
 def build_reward_machine(
     dfas: Sequence[dict], soft: Sequence[bool], switches: RewardSwitches | None = None
-) -> RewardLayerResult:
-    """Compile the clause DFAs into one Reward Machine with hard pruning and rewards.
+) -> RefinementResult:
+    """Intersect the clause DFAs and refine the intersection into one Reward Machine.
 
     ``soft[i]`` marks clause ``i`` soft; the others are hard. With ``recurrent_soft_penalty`` a
     soft rule's violated state takes the start state's edges, so each new break pays again
     instead of once per episode; with ``fold_soft_absence`` a soft Absence's violated state then
-    folds into the satisfied state it equals, so its break is a priced loop. Without a hard goal
-    clause the machine has no final state (a rule-only task) and progress aims at the states where
-    no clause is pending. With
+    folds into the satisfied state it equals, so its break is a penalised loop. Without a hard
+    goal clause the machine has no final state (a rule-only task) and progress aims at the states
+    where no clause is pending. With
     ``reward_end_judgment`` the machine carries an end judgment for the stages still owed where
     the environment ends the episode; without it the runtime pays the flat time-limit penalty on
     a truncated step that did not terminate, and nothing on a termination. The other
     ``switches`` default to the ``Configuration`` class defaults. With ``minimize_machine`` the
-    priced states that no step sequence can tell apart are merged into one.
-    Raises ``ValueError`` on a non-total DFA, conflicting clauses, a positive reward cycle, or
-    a ``hard_ceiling`` that prices repeating soft breaks or a promise cost that charges a hard
+    rewarded states that no step sequence can tell apart are merged into one.
+    Raises ``ValueError`` on a non-total DFA, conflicting clauses, a rewarding loop, or
+    a ``hard_ceiling`` that prices repeating soft breaks or a promise cost that penalises a hard
     break without a ``step_limit``.
     """
     switches = switches or RewardSwitches()
@@ -170,47 +181,51 @@ def build_reward_machine(
     hard_goal = any(_is_goal(dfas[index]) for index in hard_clauses)
 
     rearm = [switches.recurrent_soft_penalty and is_soft for is_soft in soft]
-    product = _clause_product(dfas, rearm, switches.fold_soft_absence)
-    edges, finals = _prune_by_hard_clauses(product, hard_clauses, hard_goal)
-    initial, edges = _drop_pre_step_start(edges, product, finals)
-    product = replace(product, initial=initial)  # the progress refund reads the real start
-    priced, paying = _price_edges(edges, product, finals, soft_clauses, switches)
+    intersection = _intersect_clauses(dfas, rearm, switches.fold_soft_absence)
+    edges, finals = _mark_outcomes(intersection, hard_clauses, hard_goal)
+    initial, edges = _merge_start_state(edges, intersection, finals)
+    intersection = replace(intersection, initial=initial)  # the refund reads the real start
+    rewarded, paying = _assign_rewards(edges, intersection, finals, soft_clauses, switches)
     if switches.minimize_machine:
-        initial, priced = _merge_equivalent(initial, priced, product, finals, soft_clauses)
-    machine = _structure(initial, priced, finals, product, soft_clauses)
+        initial, rewarded = _merge_equivalent(initial, rewarded, intersection, finals, soft_clauses)
+    machine = _structure(initial, rewarded, finals, intersection, soft_clauses)
     if not switches.reward_end_judgment:
         machine = replace(machine, judgment=None)
-    if _has_positive_cycle(machine):
+    if _has_rewarding_loop(machine):
         raise ValueError("Reward Machine has a positive reward cycle")
 
     inert = tuple(index for index in soft_clauses if index not in paying)
-    return RewardLayerResult(machine, hard_goal, inert)
+    return RefinementResult(machine, hard_goal, inert)
 
 
 # ======================================================================================
-#                                    CLAUSE STATES
+#               Step 2.2 · Progress marking (state tagging, edge insertion)
 # ======================================================================================
 
 
-def _clause_labels(dfa: dict) -> dict[str, ClauseState]:
-    """Label each DFA state: accepting, one that can still reach accepting, or neither."""
+def _progress_marks(dfa: dict) -> dict[str, ProgressMark]:
+    """State tagging: mark each DFA state satisfied (accepting), pending or violated.
+
+    A pending state is not accepting but can still reach an accepting one; a violated state
+    cannot.
+    """
     accepting = set(dfa["accepting_states"])
     can_accept = _reaching(_graph(dfa["states"], _dfa_edges(dfa)), accepting)
     return {
         state: (
-            ClauseState.SATISFIED
+            ProgressMark.SATISFIED
             if state in accepting
-            else ClauseState.PENDING
+            else ProgressMark.PENDING
             if state in can_accept
-            else ClauseState.VIOLATED
+            else ProgressMark.VIOLATED
         )
         for state in dfa["states"]
     }
 
 
-def clause_labels(dfa: dict) -> dict[str, ClauseState]:
-    """Read-only public view of the clause-state labels, for the critic clues."""
-    return _clause_labels(dfa)
+def progress_marks(dfa: dict) -> dict[str, ProgressMark]:
+    """Read-only public view of the progress marks, for the critic clues."""
+    return _progress_marks(dfa)
 
 
 def _check_complete(index: int, dfa: dict) -> None:
@@ -265,15 +280,15 @@ def _destination(
     raise ValueError(f"State {source} has no transition on {valuation}")
 
 
-def _rearm_violated(dfa: dict, by_state: dict[str, ClauseState]) -> dict:
-    """Copy ``dfa`` so each violated state leaves the way the start state does.
+def _rearm_violated(dfa: dict, dfa_marks: dict[str, ProgressMark]) -> dict:
+    """Edge insertion: copy ``dfa`` so each violated state leaves the way the start state does.
 
     A violated state drops its own edges and takes the start's: a step that would not break
     the rule goes where it would from the start, and a step that would break it again stays,
-    charged again as a new break (``_breaks``). No state is added.
+    penalised again as a new break (``_breaks``). No state is added.
     """
     start = dfa["initial_state"]
-    violated = {state for state, label in by_state.items() if label is ClauseState.VIOLATED}
+    violated = {state for state, mark in dfa_marks.items() if mark is ProgressMark.VIOLATED}
     start_edges = [
         (guard, destination)
         for (source, guard), destination in dfa["transitions"].items()
@@ -294,35 +309,41 @@ def _rearm_violated(dfa: dict, by_state: dict[str, ClauseState]) -> dict:
     return rearmed
 
 
-def _is_absence(dfa: dict, by_state: dict[str, ClauseState]) -> bool:
+# ======================================================================================
+#          Step 3 · RM refinement: RM simplification (folding a soft Absence)
+# ======================================================================================
+
+
+def _is_absence(dfa: dict, dfa_marks: dict[str, ProgressMark]) -> bool:
     """Whether ``dfa`` is ``Absence``'s shape: every live state breaks on the one proposition.
 
     A state that is not violated goes to a violated state when the proposition holds and to a
-    live one when it does not, so a break is charged alike from every live state. Only then is a
-    violated state's twin safe to fold (``_violated_twins``). The DFA of a template that repeats
-    its proposition (``NotCoExistence(x, x)``) is this one too.
+    live one when it does not, so a break is penalised alike from every live state. Only then
+    is a violated state's twin safe to fold (``_violated_twins``). The DFA of a template that
+    repeats its proposition (``NotCoExistence(x, x)``) is this one too.
     """
     if len(dfa["alphabet"]) != 1:
         return False
 
     edges = _dfa_edges(dfa)
     (name,) = dfa["alphabet"]
-    for state, label in by_state.items():
-        if label is ClauseState.VIOLATED:
+    for state, mark in dfa_marks.items():
+        if mark is ProgressMark.VIOLATED:
             continue
-        broken = by_state[_destination(edges, state, dfa["alphabet"], {name: True})]
-        clean = by_state[_destination(edges, state, dfa["alphabet"], {name: False})]
-        if broken is not ClauseState.VIOLATED or clean is ClauseState.VIOLATED:
+        broken = dfa_marks[_destination(edges, state, dfa["alphabet"], {name: True})]
+        clean = dfa_marks[_destination(edges, state, dfa["alphabet"], {name: False})]
+        if broken is not ProgressMark.VIOLATED or clean is ProgressMark.VIOLATED:
             return False
     return True
 
 
-def _violated_twins(rearmed: dict, by_state: dict[str, ClauseState]) -> dict[str, str]:
+def _violated_twins(rearmed: dict, dfa_marks: dict[str, ProgressMark]) -> dict[str, str]:
     """Map each violated state of a re-armed DFA to a satisfied state with the same exits.
 
     The two are twins when every guard leads to the same state once the violated state counts as
-    the twin. A twin's clause state can stand for it in the product: the rows are the same and
-    only the label differs, which the edge into the violated state (``_Product.breaks``) carries.
+    the twin. A twin's DFA state can stand for it in the intersection: the rows are the same
+    and only the mark differs, which the edge into the violated state (``_Intersection.breaks``)
+    carries.
     A violated state with no twin is left out.
     """
     exits = defaultdict(set)
@@ -332,16 +353,21 @@ def _violated_twins(rearmed: dict, by_state: dict[str, ClauseState]) -> dict[str
     def exits_as(state: str, violated: str, twin: str) -> set[tuple[str, str]]:
         return {(guard, twin if end == violated else end) for guard, end in exits[state]}
 
-    satisfied = sorted(state for state, label in by_state.items() if label is ClauseState.SATISFIED)
+    satisfied = sorted(state for state, mark in dfa_marks.items() if mark is ProgressMark.SATISFIED)
     twins = {}
     for violated in sorted(
-        state for state, label in by_state.items() if label is ClauseState.VIOLATED
+        state for state, mark in dfa_marks.items() if mark is ProgressMark.VIOLATED
     ):
         for twin in satisfied:
             if exits_as(violated, violated, twin) == exits_as(twin, violated, twin):
                 twins[violated] = twin
                 break
     return twins
+
+
+# ======================================================================================
+#     Step 3 · RM refinement: Reward assignment (the stages each clause still owes)
+# ======================================================================================
 
 
 def _steps_to_accept(dfa: dict) -> dict[str, int]:
@@ -367,18 +393,18 @@ def _forced_propositions(dfa: dict, closing: bool) -> set[str]:
 
     A closing edge takes the rule from pending to satisfied; an opening one takes it from not
     pending to pending. The DFA's own start state is skipped: it is the duplicate start that
-    ``_drop_pre_step_start`` drops. A rule that different events can close or open forces
+    ``_merge_start_state`` drops. A rule that different events can close or open forces
     nothing, so it hands off to no one.
     """
     alphabet = sorted(dfa["alphabet"])
-    labels = _clause_labels(dfa)
+    marks = _progress_marks(dfa)
     forced_per_edge = []
     for (source, guard), destination in dfa["transitions"].items():
-        before, after = labels[source], labels[destination]
+        before, after = marks[source], marks[destination]
         if closing:
-            matches = before is ClauseState.PENDING and after is ClauseState.SATISFIED
+            matches = before is ProgressMark.PENDING and after is ProgressMark.SATISFIED
         else:
-            matches = before is not ClauseState.PENDING and after is ClauseState.PENDING
+            matches = before is not ProgressMark.PENDING and after is ProgressMark.PENDING
         if source == dfa["initial_state"] or not matches:
             continue
 
@@ -419,7 +445,7 @@ def _chain_weights(dfas: Sequence[dict]) -> list[int]:
     return [weight[chains.graph["mapping"][clause]] for clause in range(len(dfas))]
 
 
-def _open_steps(dfa: dict, by_state: dict[str, ClauseState], weight: int) -> dict[str, int]:
+def _open_steps(dfa: dict, dfa_marks: dict[str, ProgressMark], weight: int) -> dict[str, int]:
     """The steps each state of the clause DFA still needs, times the clause's chain weight.
 
     A violated state counts 0: a broken soft rule was paid when it broke, and a broken hard rule
@@ -427,40 +453,46 @@ def _open_steps(dfa: dict, by_state: dict[str, ClauseState], weight: int) -> dic
     """
     steps = _steps_to_accept(dfa)
     return {
-        state: 0 if by_state[state] is ClauseState.VIOLATED else weight * steps[state]
+        state: 0 if dfa_marks[state] is ProgressMark.VIOLATED else weight * steps[state]
         for state in dfa["states"]
     }
 
 
-def _clause_product(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> _Product:
-    # Labels come from the original DFAs: the re-armed state would read as pending, and its
+# ======================================================================================
+#                           Step 2.3 · Intersection of DFAs
+# ======================================================================================
+
+
+def _intersect_clauses(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> _Intersection:
+    # Marks come from the original DFAs: the re-armed state would read as pending, and its
     # break would never be paid.
-    clause_labels = [_clause_labels(dfa) for dfa in dfas]
+    clause_marks = [_progress_marks(dfa) for dfa in dfas]
     # FL-AT annotates its input DFAs in place, so it gets copies.
     copies = [
-        _rearm_violated(dfa, by_state) if rearm_clause else deepcopy(dfa)
-        for dfa, by_state, rearm_clause in zip(dfas, clause_labels, rearm, strict=True)
+        _rearm_violated(dfa, dfa_marks) if rearm_clause else deepcopy(dfa)
+        for dfa, dfa_marks, rearm_clause in zip(dfas, clause_marks, rearm, strict=True)
     ]
     # A soft Absence has a broken state equal to a satisfied one: the clause is one state, and its
-    # break an edge mark. FL-AT merges parallel edges, so the fold happens on the product.
+    # break an edge mark. FL-AT merges parallel edges, so the fold happens on the intersection.
     twins = [
-        _violated_twins(used, by_state)
-        if fold and rearm_clause and _is_absence(dfa, by_state)
+        _violated_twins(used, dfa_marks)
+        if fold and rearm_clause and _is_absence(dfa, dfa_marks)
         else {}
-        for dfa, used, by_state, rearm_clause in zip(
-            dfas, copies, clause_labels, rearm, strict=True
+        for dfa, used, dfa_marks, rearm_clause in zip(
+            dfas, copies, clause_marks, rearm, strict=True
         )
     ]
-    # Steps are measured on the DFAs the product uses, before FL-AT touches them. Chain weights
-    # come from the original DFAs, like the labels.
+    # Steps are measured on the DFAs the intersection uses, before FL-AT touches them. Chain
+    # weights come from the original DFAs, like the marks.
     chain_weights = _chain_weights(dfas)
     clause_steps = [
-        _open_steps(used, by_state, weight)
-        for used, by_state, weight in zip(copies, clause_labels, chain_weights, strict=True)
+        _open_steps(used, dfa_marks, weight)
+        for used, dfa_marks, weight in zip(copies, clause_marks, chain_weights, strict=True)
     ]
     machine = automatas_to_rm(copies, [1] * len(dfas))
 
-    # Product states that differ only by a folded violated state are one: the first stands in.
+    # Intersection states that differ only by a folded violated state are one; the first
+    # stands in.
     folded = {
         state: tuple(twin.get(name, name) for twin, name in zip(twins, clause_states, strict=True))
         for state, clause_states in machine["state_tuples"].items()
@@ -471,10 +503,10 @@ def _clause_product(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> 
     standing = {state: stand_in[clause_states] for state, clause_states in folded.items()}
     kept = [state for state, stand in standing.items() if state == stand]
 
-    labels = {
+    marks = {
         state: tuple(
-            by_state[clause_state]
-            for by_state, clause_state in zip(clause_labels, folded[state], strict=True)
+            dfa_marks[clause_state]
+            for dfa_marks, clause_state in zip(clause_marks, folded[state], strict=True)
         )
         for state in kept
     }
@@ -500,44 +532,44 @@ def _clause_product(dfas: Sequence[dict], rearm: Sequence[bool], fold: bool) -> 
         )
         if broke:
             breaks[edge] = broke
-    return _Product(
-        standing[machine["initial_state"]], machine["alphabet"], edges, labels, open_steps, breaks
+    return _Intersection(
+        standing[machine["initial_state"]], machine["alphabet"], edges, marks, open_steps, breaks
     )
 
 
 # ======================================================================================
-#                                      HARD CLAUSES
+#                        Step 3 · RM refinement: Outcome marking
 # ======================================================================================
 
 
-def _prune_by_hard_clauses(
-    product: _Product, hard_clauses: Sequence[int], hard_goal: bool
+def _mark_outcomes(
+    intersection: _Intersection, hard_clauses: Sequence[int], hard_goal: bool
 ) -> tuple[list[_Edge], set[str]]:
     """Send hard violations and dead ends to the well; return the kept edges and the finals.
 
     A final is a state where every hard clause holds, and only a task with a hard goal has
     any. Finals absorb, so their outgoing edges are dropped before anything else is judged.
     """
-    labels = product.labels
-    edges = product.edges
+    marks = intersection.marks
+    edges = intersection.edges
     dead = {
         state
-        for state, states in labels.items()
-        if any(states[index] is ClauseState.VIOLATED for index in hard_clauses)
+        for state, states in marks.items()
+        if any(states[index] is ProgressMark.VIOLATED for index in hard_clauses)
     }
 
     finals: set[str] = set()
     if hard_goal:
         finals = {
             state
-            for state, states in labels.items()
-            if all(states[index] is ClauseState.SATISFIED for index in hard_clauses)
+            for state, states in marks.items()
+            if all(states[index] is ProgressMark.SATISFIED for index in hard_clauses)
         }
         edges = [edge for edge in edges if edge.source not in finals]
-        dead = set(labels) - _reaching(_graph(labels, edges), finals)
+        dead = set(marks) - _reaching(_graph(marks, edges), finals)
 
     edges = _redirect(edges, dead)
-    reachable = nx.descendants(_graph(labels, edges), product.initial) | {product.initial}
+    reachable = nx.descendants(_graph(marks, edges), intersection.initial) | {intersection.initial}
     kept = [edge for edge in edges if edge.source in reachable]
     if hard_goal and not any(edge.destination in finals for edge in kept):
         raise ValueError(
@@ -555,22 +587,22 @@ def _redirect(edges: Iterable[_Edge], targets: set[str]) -> list[_Edge]:
 
 
 # ======================================================================================
-#                                      START STATE
+#               Step 3 · RM refinement: RM simplification (the start state)
 # ======================================================================================
 
 
-def _drop_pre_step_start(
-    edges: list[_Edge], product: _Product, finals: set[str]
+def _merge_start_state(
+    edges: list[_Edge], intersection: _Intersection, finals: set[str]
 ) -> tuple[str, list[_Edge]]:
     """Return the start state and the edges, without MONA's "no step yet" start when it is a twin.
 
-    A rule clause gives the product a start that nothing re-enters and that goes to the same
+    A rule clause gives the intersection a start that nothing re-enters and that goes to the same
     state as its idle successor on every input. Then the successor becomes the start and the old
     start and its edges are dropped; otherwise nothing changes. Rewards stay the same because no
-    catalog template is broken by an idle step, so the soft terms price both states alike.
+    catalog template is broken by an idle step, so the soft terms reward both states alike.
     """
-    start = product.initial
-    alphabet = sorted(product.alphabet)
+    start = intersection.initial
+    alphabet = sorted(intersection.alphabet)
     idle = _quiet_destination(edges, start, alphabet)
     if idle in {start, _WELL} or idle in finals or any(edge.destination == start for edge in edges):
         return start, edges
@@ -585,20 +617,20 @@ def _drop_pre_step_start(
 
 
 # ======================================================================================
-#                                        REWARDS
+#                       Step 3 · RM refinement: Reward assignment
 # ======================================================================================
 
 
-def _price_edges(
+def _assign_rewards(
     edges: Sequence[_Edge],
-    product: _Product,
+    intersection: _Intersection,
     finals: set[str],
     soft_clauses: Sequence[int],
     switches: RewardSwitches,
 ) -> tuple[list[tuple[_Edge, float]], set[int]]:
-    """Reward each edge from its destination's clause labels; also return the soft clauses paid.
+    """Reward each edge from its destination's progress marks; also return the soft clauses paid.
 
-    An edge into the well pays the well reward, the end charge of the state it leaves (the
+    An edge into the well pays the well reward, the end penalty of the state it leaves (the
     stages it still owes, ``_owed``) and the progress taken back (see ``_progress``), so a break
     always costs more than timing out there.
     Progress pays a soft clause where the clause starts or stops waiting. That is a proxy,
@@ -606,30 +638,30 @@ def _price_edges(
     that changes nothing, or inert when it changes rewards. It follows the ``switches``: a part
     switched off pays 0, so a soft clause that only that part paid counts as inert. With the
     promise cost on, every edge out of a state with a hard promise open (the finishing edges
-    too) pays it once; idle loops there become priced edges, so they stay in the machine. An
+    too) pays it once; idle loops there become penalised edges, so they stay in the machine. An
     edge into the well from such a state pays it ``step_limit`` times, the most that keeping
     the promise open to the end could cost, so a hard break never pays more than keeping it.
     """
-    labels = product.labels
+    marks = intersection.marks
     progress = (
-        _progress(edges, product, finals, soft_clauses)
+        _progress(edges, intersection, finals, soft_clauses)
         if switches.reward_progress
         else dict.fromkeys(edges, 0.0)
     )
     paying: set[int] = set()
-    priced = []
+    rewarded = []
     for edge in edges:
-        hard, soft = _owed(product.open_steps[edge.source], soft_clauses)
+        hard, soft = _owed(intersection.open_steps[edge.source], soft_clauses)
         promise_cost = (
             Configuration.PROMISE_COST_REWARD if switches.reward_promise_cost and hard else 0.0
         )
         if edge.destination == _WELL:
-            charge = (
+            owed_penalty = (
                 hard * Configuration.HARD_FAILED_REWARD + soft * Configuration.SOFT_FAILED_REWARD
                 if switches.reward_end_judgment
                 else 0.0
             )
-            well = _well_charge(soft_clauses, switches) if switches.reward_well else 0.0
+            well = _well_price(soft_clauses, switches) if switches.reward_well else 0.0
             if promise_cost:  # the episode ends here, so this step pays the cost of every step left
                 if switches.step_limit is None:
                     raise ValueError(
@@ -637,7 +669,7 @@ def _price_edges(
                         "give the level (step_limit, or gym_id and env_kwargs)"
                     )
                 promise_cost *= switches.step_limit
-            priced.append((edge, round(progress[edge] + well + charge + promise_cost, 9)))
+            rewarded.append((edge, round(progress[edge] + well + owed_penalty + promise_cost, 9)))
             continue
 
         finishing = edge.destination in finals
@@ -645,29 +677,31 @@ def _price_edges(
         if finishing:
             reward += Configuration.TASK_COMPLETION_REWARD
         for clause in soft_clauses:
-            before, after = labels[edge.source][clause], labels[edge.destination][clause]
-            broke = clause in product.breaks.get(edge, ()) or _breaks(before, after, switches)
+            before, after = marks[edge.source][clause], marks[edge.destination][clause]
+            broke = clause in intersection.breaks.get(edge, ()) or _breaks(before, after, switches)
             term = _soft_term(broke, after, finishing, switches)
-            waits = (before is ClauseState.PENDING) != (after is ClauseState.PENDING)
+            waits = (before is ProgressMark.PENDING) != (after is ProgressMark.PENDING)
             if term or (waits and progress[edge]):
                 paying.add(clause)
                 reward += term
-        priced.append((edge, round(reward, 9)))
-    return priced, paying
+        rewarded.append((edge, round(reward, 9)))
+    return rewarded, paying
 
 
-def _breaks(before: ClauseState, after: ClauseState, switches: RewardSwitches) -> bool:
+def _breaks(before: ProgressMark, after: ProgressMark, switches: RewardSwitches) -> bool:
     """Whether a step breaks a soft clause: it enters the violated state.
 
     With the recurrent soft penalty a re-armed violated state only stays violated on a step that
     breaks the rule again, so staying violated is a new break; without it, the break was paid.
-    A folded violated state is never read here: its breaks are ``_Product.breaks``.
+    A folded violated state is never read here: its breaks are ``_Intersection.breaks``.
     """
-    entered = before is not ClauseState.VIOLATED
-    return after is ClauseState.VIOLATED and (entered or switches.recurrent_soft_penalty)
+    entered = before is not ProgressMark.VIOLATED
+    return after is ProgressMark.VIOLATED and (entered or switches.recurrent_soft_penalty)
 
 
-def _soft_term(broke: bool, after: ClauseState, finishing: bool, switches: RewardSwitches) -> float:
+def _soft_term(
+    broke: bool, after: ProgressMark, finishing: bool, switches: RewardSwitches
+) -> float:
     """A soft clause pays when it breaks, and how it ends when the task finishes."""
     term = -switches.soft_break_cost if broke and switches.reward_soft_break else 0.0
     if finishing and switches.reward_soft_pending:
@@ -675,15 +709,15 @@ def _soft_term(broke: bool, after: ClauseState, finishing: bool, switches: Rewar
     return term
 
 
-def hard_break_charge(
+def hard_break_price(
     soft_break_cost: float, gamma: float, step_limit: int, breaks_per_step: int
 ) -> float:
-    """The hard break charge that no stream of soft breaks can outweigh, in the run's discounting.
+    """The price of a hard break that no stream of soft breaks outweighs, in the run's discounting.
 
     ``breaks_per_step`` soft breaks every step for ``step_limit`` steps cost ``soft_break_cost``
     times ``breaks_per_step`` times ``(1 - gamma ** step_limit) / (1 - gamma)`` (``step_limit``
     for ``gamma`` 1) at the start of the episode, and a later hard break discounts both alike.
-    The charge is that ceiling, or the flat well charge when that is more, plus one progress unit.
+    The price is that ceiling, or the flat well price when that is more, plus one progress unit.
     Raises ``ValueError`` when ``breaks_per_step`` is below 1.
     """
     if breaks_per_step < 1:
@@ -697,11 +731,11 @@ def discounted_steps(steps: int, gamma: float) -> float:
     return steps if gamma == 1 else (1 - gamma**steps) / (1 - gamma)
 
 
-def _well_charge(soft_clauses: Sequence[int], switches: RewardSwitches) -> float:
-    """What the edge into the well pays by itself: the flat well charge, or the ceiling charge.
+def _well_price(soft_clauses: Sequence[int], switches: RewardSwitches) -> float:
+    """What the edge into the well pays by itself: the flat well price, or the ceiling price.
 
     The ceiling rule applies to a machine whose soft breaks repeat and cost something; any other
-    machine keeps the flat charge. The ceiling assumes ``soft_breaks_per_step`` soft breaks on
+    machine keeps the flat price. The ceiling assumes ``soft_breaks_per_step`` soft breaks on
     one step, the user's setting: it depends on the environment and the task, not on the clause
     count.
     """
@@ -712,7 +746,7 @@ def _well_charge(soft_clauses: Sequence[int], switches: RewardSwitches) -> float
             "the hard ceiling prices repeating soft breaks over the level's step limit: "
             "give the level (step_limit, or gym_id and env_kwargs) or turn the ceiling off"
         )
-    return hard_break_charge(
+    return hard_break_price(
         switches.soft_break_cost,
         switches.gamma,
         switches.step_limit,
@@ -723,10 +757,10 @@ def _well_charge(soft_clauses: Sequence[int], switches: RewardSwitches) -> float
 def _events_to_final(edges: Iterable[_Edge], finals: set[str]) -> dict[str, int]:
     """The fewest events that take each state to a final one; states that reach none are left out.
 
-    A step costs the propositions its guard needs true, and at least 1: the product keeps the
-    shortcut edges where the next events happen on one step, so plain hops would put the start
-    one step from done. A product guard is a conjunction of literals (``a&!b``), so its positive
-    literals are its events.
+    A step costs the propositions its guard needs true, and at least 1: the intersection keeps
+    the shortcut edges where the next events happen on one step, so plain hops would put the start
+    one step from done. A guard of the intersection is a conjunction of literals (``a&!b``), so
+    its positive literals are its events.
     """
     towards = nx.MultiDiGraph()
     towards.add_nodes_from(finals)
@@ -738,9 +772,12 @@ def _events_to_final(edges: Iterable[_Edge], finals: set[str]) -> dict[str, int]
 
 
 def _progress(
-    edges: Sequence[_Edge], product: _Product, finals: set[str], soft_clauses: Sequence[int]
+    edges: Sequence[_Edge],
+    intersection: _Intersection,
+    finals: set[str],
+    soft_clauses: Sequence[int],
 ) -> dict[_Edge, float]:
-    """Potential-based shaping: pay per step closer to done, charge per step back.
+    """Potential-based shaping: reward each step closer to done, penalise each step back.
 
     With a final, the hard stages are read from the machine: a state owes the events it still
     needs to reach a final (``_events_to_final``), so a chain written as ``Existence(last)`` plus
@@ -754,33 +791,31 @@ def _progress(
     owed; the loops that remain sum to 0 or less, so nothing can be farmed. An edge into a state
     that reaches no target pays no progress. An edge into the well takes back the net progress
     since the start, never more (the potential of its source minus the start's, at most 0): a
-    charge already paid is never paid back as a reward, and one paid after some progress (a
+    penalty already given is never paid back as a reward, and one given after some progress (a
     ``Response`` trigger) cancels that progress. So a hard break totals the same whatever was
     collected before it.
     """
     inner = [edge for edge in edges if edge.destination != _WELL]
-    labels = product.labels
+    marks = intersection.marks
     targets = finals or {
-        state for state, states in labels.items() if ClauseState.PENDING not in states
+        state for state, states in marks.items() if ProgressMark.PENDING not in states
     }
-    reachable = _reaching(_graph(labels, inner), targets)
+    reachable = _reaching(_graph(marks, inner), targets)
     owed = {
         state: (0,) * len(steps) if state in finals else steps
-        for state, steps in product.open_steps.items()
+        for state, steps in intersection.open_steps.items()
     }
     events = _events_to_final(inner, finals) if finals else {}
-    counted = soft_clauses if finals else range(len(owed[product.initial]))
+    counted = soft_clauses if finals else range(len(owed[intersection.initial]))
 
     def paid_stages(edge: _Edge) -> int:
-        broken = product.breaks.get(edge, ())
+        broken = intersection.breaks.get(edge, ())
         clause_stages = sum(
             before - after
-            for clause, (before, after, label) in enumerate(
-                zip(
-                    owed[edge.source], owed[edge.destination], labels[edge.destination], strict=True
-                )
+            for clause, (before, after, mark) in enumerate(
+                zip(owed[edge.source], owed[edge.destination], marks[edge.destination], strict=True)
             )
-            if clause in counted and label is not ClauseState.VIOLATED and clause not in broken
+            if clause in counted and mark is not ProgressMark.VIOLATED and clause not in broken
         )
         return clause_stages + events.get(edge.source, 0) - events.get(edge.destination, 0)
 
@@ -798,13 +833,18 @@ def _progress(
         if edge.destination == _WELL:
             # A hard break takes back the net progress since the start, never more.
             pays[edge] = Configuration.PROGRESS_REWARD * min(
-                0, potential[edge.source] - potential[product.initial]
+                0, potential[edge.source] - potential[intersection.initial]
             )
     return pays
 
 
-def _has_positive_cycle(machine: RewardMachineStructure) -> bool:
-    """Bellman-Ford on the undiscounted rewards: a gain still growing after n rounds loops."""
+# ======================================================================================
+#                 Step 3 · RM refinement: RM validation (the loop check)
+# ======================================================================================
+
+
+def _has_rewarding_loop(machine: RewardMachineStructure) -> bool:
+    """Bellman-Ford on the undiscounted rewards: a gain still growing after n rounds is a loop."""
     gain = dict.fromkeys(machine.states, 0.0)
     for _ in machine.states:
         improved = False
@@ -819,14 +859,14 @@ def _has_positive_cycle(machine: RewardMachineStructure) -> bool:
 
 
 # ======================================================================================
-#                                    EQUIVALENT STATES
+#                 Step 3 · RM refinement: RM simplification (minimisation)
 # ======================================================================================
 
 
 def _merge_equivalent(
     initial: str,
-    priced: Sequence[tuple[_Edge, float]],
-    product: _Product,
+    rewarded: Sequence[tuple[_Edge, float]],
+    intersection: _Intersection,
     finals: set[str],
     soft_clauses: Sequence[int],
 ) -> tuple[str, list[tuple[_Edge, float]]]:
@@ -835,30 +875,30 @@ def _merge_equivalent(
     Partition refinement, Mealy-style because the pay sits on the transitions: two states are one
     when, on every full valuation of the propositions, they pay the same and go to states that
     are one, and they carry the same end facts: both final, both the well, or the same ``_owed``
-    stages (what the end judgment and the end charge read). A state with no matching edge stays
+    stages (what the end judgment and the end penalty read). A state with no matching edge stays
     and pays 0, as the runtime does. The first state of each block stands in for it; the others
     and their edges are dropped.
     shortcut: the valuations are enumerated, so the cost doubles with each proposition (with 12
     propositions the build went from 22.6 s to 45.7 s), upgrade to a symbolic walk of the guards
     when a machine needs many more.
     """
-    same = _stand_ins(priced, product, finals, soft_clauses)
+    same = _stand_ins(rewarded, intersection, finals, soft_clauses)
     merged = [
         (edge._replace(destination=same[edge.destination]), reward)
-        for edge, reward in priced
+        for edge, reward in rewarded
         if same[edge.source] == edge.source
     ]
     return same[initial], merged
 
 
 def _stand_ins(
-    priced: Sequence[tuple[_Edge, float]],
-    product: _Product,
+    rewarded: Sequence[tuple[_Edge, float]],
+    intersection: _Intersection,
     finals: set[str],
     soft_clauses: Sequence[int],
 ) -> dict[str, str]:
     """Map each state to the first state it cannot be told apart from (itself when none)."""
-    rows = _step_rows(priced, sorted(product.alphabet))
+    rows = _step_rows(rewarded, sorted(intersection.alphabet))
     facts: dict[object, int] = {}
     block = {}
     for state in rows:
@@ -867,7 +907,7 @@ def _stand_ins(
             if state in finals
             else "well"
             if state == _WELL
-            else _owed(product.open_steps[state], soft_clauses)
+            else _owed(intersection.open_steps[state], soft_clauses)
         )
         block[state] = facts.setdefault(end_fact, len(facts))
 
@@ -889,18 +929,18 @@ def _stand_ins(
 
 
 def _step_rows(
-    priced: Sequence[tuple[_Edge, float]], alphabet: Sequence[str]
+    rewarded: Sequence[tuple[_Edge, float]], alphabet: Sequence[str]
 ) -> dict[str, list[tuple[str, float]]]:
     """Per state, where each full valuation of ``alphabet`` leads and what it pays.
 
     A valuation that no edge matches stays and pays 0, as the runtime does.
     """
     outgoing = defaultdict(list)
-    for edge, reward in priced:
+    for edge, reward in rewarded:
         outgoing[edge.source].append(
             (parse_boolean_guard(edge.guard, alphabet), edge.destination, reward)
         )
-    states = dict.fromkeys(name for edge, _ in priced for name in (edge.source, edge.destination))
+    states = dict.fromkeys(name for edge, _ in rewarded for name in (edge.source, edge.destination))
     valuations = [
         dict(zip(alphabet, values, strict=True))
         for values in itertools.product((False, True), repeat=len(alphabet))
@@ -928,9 +968,9 @@ def _step_rows(
 
 def _structure(
     initial: str,
-    priced: Sequence[tuple[_Edge, float]],
+    rewarded: Sequence[tuple[_Edge, float]],
     finals: set[str],
-    product: _Product,
+    intersection: _Intersection,
     soft_clauses: Sequence[int],
 ) -> RewardMachineStructure:
     """Merge the finals into one node, number the states breadth first, drop implicit loops.
@@ -942,7 +982,7 @@ def _structure(
             edge._replace(destination=_FINAL if edge.destination in finals else edge.destination),
             reward,
         )
-        for edge, reward in priced
+        for edge, reward in rewarded
     ]
     outgoing = defaultdict(list)
     for edge, _ in merged:
@@ -970,24 +1010,25 @@ def _structure(
         final_state=numbers.get(_FINAL),
         rejecting_states=(numbers[_WELL],) if _WELL in numbers else (),
         transitions=tuple(transitions),
-        judgment=_end_judgment(numbers, product, soft_clauses),
+        judgment=_end_judgment(numbers, intersection, soft_clauses),
     )
 
 
 def _owed(steps: tuple[int, ...], soft_clauses: Sequence[int]) -> tuple[int, int]:
     """The hard and soft stages a state still owes, two totals summed over the clauses.
 
-    ``steps`` is one product state's ``open_steps``. The end judgment and the end charge on the
-    edges into the well both charge by this count, not by the clauses still open. The progress pay
-    counts the soft stages of it, and every clause when the machine has no final; with a final, the
-    hard stages are paid through events (``_events_to_final``), not through ``_owed``.
+    ``steps`` is one intersection state's ``open_steps``. The end judgment and the end penalty on
+    the edges into the well both penalise by this count, not by the clauses still open. The
+    progress pay counts the soft stages of it, and every clause when the machine has no final;
+    with a final, the hard stages are paid through events (``_events_to_final``), not through
+    ``_owed``.
     """
     soft = sum(steps[clause] for clause in soft_clauses)
     return sum(steps) - soft, soft
 
 
 def _end_judgment(
-    numbers: dict[str, int], product: _Product, soft_clauses: Sequence[int]
+    numbers: dict[str, int], intersection: _Intersection, soft_clauses: Sequence[int]
 ) -> EndJudgment:
     """Split the numbered states into accepting ones and ones that still owe stages.
 
@@ -1001,7 +1042,7 @@ def _end_judgment(
     for state, number in numbers.items():
         if state in {_WELL, _FINAL}:
             continue
-        hard, soft = _owed(product.open_steps[state], soft_clauses)
+        hard, soft = _owed(intersection.open_steps[state], soft_clauses)
         if hard or soft:
             pending.append((number, hard, soft))
         else:

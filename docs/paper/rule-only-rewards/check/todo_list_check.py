@@ -215,7 +215,7 @@ def well_problems(example: Example, machine: box.PaperRewardMachine) -> list[str
         f"{example.name} {t.source} -> {t.destination}: {t.reward} is not the well charge"
         for t in machine.transitions
         if t.destination in machine.rejecting_states
-        and abs(t.reward - (Configuration.WELL_REWARD + machine.judgment.end_charge(t.source)))
+        and abs(t.reward - (Configuration.WELL_REWARD + machine.judgment.end_penalty(t.source)))
         > EPSILON
     ]
 
@@ -238,7 +238,7 @@ def loop_problems(example: Example, machine: box.PaperRewardMachine) -> list[str
 
 def check_example(example: Example) -> list[str]:
     print(f"\n{example.name}: {example.task}")
-    proposal = box.materialize_proposal(
+    proposal = box.map_to_ltlf(
         example.task, [box.sim.selection(*clause) for clause in example.clauses]
     )
     for clause, (_, _, priority) in zip(proposal.clauses, example.clauses, strict=True):

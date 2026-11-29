@@ -43,9 +43,9 @@ from src.benchmark.traces import (
 from src.compiler import (
     CompilationResult,
     build_compilation_result,
-    compile_dfas,
     compiler_machine_to_paper,
     serialize_paper_reward_machine,
+    translate_formulas,
 )
 from src.config import Configuration
 from src.engines import ImmediateEngineError, RetryableEngineError
@@ -163,12 +163,14 @@ def _rebuild_compiler_result(CONFIG: Configuration, bundle: ArtifactBundle) -> C
     It must give the bundle's own machine, or the labeling would be written for another one.
     """
     try:
-        environment, proposal = _stored_task(CONFIG, bundle)
+        environment, task_clauses = _stored_task(CONFIG, bundle)
     except AblationError as error:
         raise ImmediateEngineError(str(error)) from error
     with _REBUILD_LOCK:
-        dfas = compile_dfas(proposal, CONFIG)
-        result = build_compilation_result(environment, proposal, dfas, _recorded_switches(bundle))
+        dfas = translate_formulas(task_clauses, CONFIG)
+        result = build_compilation_result(
+            environment, task_clauses, dfas, _recorded_switches(bundle)
+        )
         machine = compiler_machine_to_paper(result.reward_machine, environment.proposition_ids)
     if serialize_paper_reward_machine(machine) != serialize_paper_reward_machine(
         bundle.reward_machine

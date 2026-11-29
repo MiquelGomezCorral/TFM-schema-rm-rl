@@ -1,4 +1,4 @@
-"""Reward layer contracts on hand-built clause DFAs (no MONA needed)."""
+"""RM refinement contracts on hand-built clause DFAs (no MONA needed)."""
 
 import itertools
 import unittest
@@ -8,13 +8,13 @@ from scripts.rebuild_rewards import rebuild_switches
 from src.arm_fm.pay_order import ceiling_priced, pay_order, record_pay_order
 from src.arm_fm.runtime import RewardMachineRuntime
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
-from src.compiler.reward_layer import (
+from src.compiler.rm_refinement import (
     RewardSwitches,
     _Edge,
-    _Product,
+    _Intersection,
     _stand_ins,
     build_reward_machine,
-    hard_break_charge,
+    hard_break_price,
 )
 from src.config import Configuration
 
@@ -49,7 +49,7 @@ NO_LAVA = {
     },
 }
 # Not an Absence: `a` breaks the rule on the first step only. Its clean state P forgives `a` where
-# the broken state R, re-armed like the start Q, would charge it again, so they are no twins.
+# the broken state R, re-armed like the start Q, would penalise it again, so they are no twins.
 FIRST_STEP_ONLY = {
     "alphabet": {"a"},
     "states": {"P", "Q", "R"},
@@ -189,8 +189,8 @@ def stand_ins(follows, open_steps, finals=()):
         for state, step in follows.items()
         for guard, destination in (("!x", state), ("x", step))
     ]
-    product = _Product("", {"x"}, [], {}, open_steps, {})
-    return _stand_ins(priced, product, set(finals), (1,))
+    intersection = _Intersection("", {"x"}, [], {}, open_steps, {})
+    return _stand_ins(priced, intersection, set(finals), (1,))
 
 
 class RewardLayerTests(unittest.TestCase):
@@ -252,7 +252,7 @@ class RewardLayerTests(unittest.TestCase):
         soft_lava = ((GOAL, NO_LAVA), (False, True), ("goal", "lava"))
         soft_key = ((GOAL, KEY), (False, True), ("goal", "key"))
         # A hard no-lava rule with the goal still open and soft: the lava edge pays the well (-10)
-        # plus the soft end charge (-5), so each part left alone shows a different value.
+        # plus the soft end penalty (-5), so each part left alone shows its own value.
         open_goal = ((GOAL, NO_LAVA), (True, False), ("goal", "lava"))
         # With the end judgment on (it is off by default) the pay is [11], [-15], [0, 11], [7], [-15].
         rows = (
@@ -274,7 +274,7 @@ class RewardLayerTests(unittest.TestCase):
         self.assertIsNone(build_reward_machine(*lava[:2]).reward_machine.judgment)
         self.assertIsNotNone(judgment_on.reward_machine.judgment)
 
-    def test_the_promise_cost_charges_each_step_left_with_a_hard_promise_open(self):
+    def test_the_promise_cost_penalises_each_step_left_with_a_hard_promise_open(self):
         def added(clauses, soft, propositions, steps):
             off = rewards_of(clauses, soft, propositions, steps)
             on = rewards_of(
@@ -326,7 +326,7 @@ class RewardLayerTests(unittest.TestCase):
         # Nothing is re-armed without the recurrent penalty, so there is nothing to fold.
         self.assertEqual(states(recurrent_soft_penalty=False), 2)
 
-        # Only an Absence folds: here the fold used to charge the `a` that the clean state forgives.
+        # Only an Absence folds: the fold used to penalise the `a` that the clean state forgives.
         first_step_only = ((FIRST_STEP_ONLY,), (True,), ("a",))
         self.assertEqual(rewards_of(*first_step_only, [set(), {"a"}]), [0.0, 0.0])
 
@@ -356,7 +356,7 @@ class RewardLayerTests(unittest.TestCase):
                     if moved.destination in paper.final_states
                     else "well"
                     if moved.destination in paper.rejecting_states
-                    else (moved.destination in end.accepting, end.end_charge(moved.destination))
+                    else (moved.destination in end.accepting, end.end_penalty(moved.destination))
                 )
                 seen.append((moved.reward, kind))
             return seen
@@ -451,7 +451,7 @@ class RewardLayerTests(unittest.TestCase):
         # The shortcuts pay one unit per event they skip, so the total is 13 whatever the grouping.
         self.assertEqual(rewards, [[1.0, 1.0, 11.0], [2.0, 11.0], [13.0]])
 
-    def test_the_end_charge_and_the_well_charge_count_the_stages_still_owed(self):
+    def test_the_end_penalty_and_the_well_price_count_the_stages_still_owed(self):
         names = ("a", "b", "c", "d", "lava")
         chain = (
             response("a", "b", "R0"),
@@ -468,32 +468,32 @@ class RewardLayerTests(unittest.TestCase):
             runtime = RewardMachineRuntime(paper)
             return [runtime.step({name: name in step for name in names}) for step in steps]
 
-        # The pay so far plus what the time limit would charge: 10 per stage owed, 11 with the
+        # The pay so far plus the time limit's penalty: 10 per stage owed, 11 with the
         # stage's progress already paid, so each answer lifts the end total by one stage.
         totals = []
         paid = 0.0
         for step in play([{"a"}, {"b"}, {"c"}, {"d"}]):
             paid += step.reward
-            totals.append(paid + paper.judgment.end_charge(step.destination))
+            totals.append(paid + paper.judgment.end_penalty(step.destination))
         self.assertEqual(totals, [-33.0, -22.0, -11.0, 0.0])
 
-        # A hard break pays the well plus the same charge: three stages owed, not the one open rule.
+        # A hard break pays the well plus the same penalty: three stages owed, not one open rule.
         well = play([{"a"}, {"lava"}])[-1]
         self.assertEqual((well.destination, well.reward), (paper.rejecting_states[0], -40.0))
 
     def hard_break(self, paper, names, steps):
-        """What ``steps`` then a ``lava`` step pay in all, and the end charge of the state it leaves."""
+        """What ``steps`` then a ``lava`` step pay in all, and the left state's end penalty."""
         runtime = RewardMachineRuntime(paper)
         moves = [
             runtime.step({name: name in step for name in names}) for step in [*steps, {"lava"}]
         ]
         self.assertIn(moves[-1].destination, paper.rejecting_states)
-        end = paper.judgment.end_charge(moves[-1].source) if paper.judgment else 0.0
+        end = paper.judgment.end_penalty(moves[-1].source) if paper.judgment else 0.0
         return sum(move.reward for move in moves), end
 
     def test_a_hard_break_takes_back_the_progress_of_a_chain_of_any_length(self):
         # Existence(last) plus Precedence pairs pays at every step. Wherever the chain stops, the
-        # break totals the well's -10 plus the end charge of the state it leaves, not -10 + k.
+        # break totals the well's -10 plus the end penalty of the state it leaves, not -10 + k.
         for length in range(2, 9):
             events = [f"e{index}" for index in range(length)]
             chain = [precedence(events[i], events[i + 1], f"P{i}") for i in range(length - 1)]
@@ -506,8 +506,8 @@ class RewardLayerTests(unittest.TestCase):
                         total, end = self.hard_break(paper, names, [{e} for e in events[:made]])
                         self.assertAlmostEqual(total, -10.0 + end, places=9)
 
-    def test_a_hard_break_after_a_trigger_takes_back_net_progress_and_no_charge_back(self):
-        # The take-back is net and never more: a charge already paid is not paid back as a reward.
+    def test_a_hard_break_after_a_trigger_takes_back_net_progress_and_no_penalty_back(self):
+        # The take-back is net and never more: a penalty already given is not paid back as a reward.
         # A Response opened after some progress cancels it, so the break totals the same as one at
         # once. One opened before any progress leaves the machine further from done than the start:
         # there is nothing to cancel, and its -1 stays.
@@ -527,7 +527,7 @@ class RewardLayerTests(unittest.TestCase):
                     )
                     for made in range(length):
                         progress = [{e} for e in events[:made]]
-                        # What the break totals beyond the well and the end charge.
+                        # What the break totals beyond the well and the end penalty.
                         cases = {
                             "open": ([*progress, {"alarm"}], -1.0 if made == 0 else 0.0),
                             "answered": ([*progress, {"alarm"}, {"calm"}], 0.0),
@@ -541,7 +541,7 @@ class RewardLayerTests(unittest.TestCase):
 
     def test_the_hard_break_costs_the_discounted_soft_ceiling_only_where_soft_rules_repeat(self):
         # k S (1 - g^T) / (1 - g) plus one progress unit, k soft breaks a step; k S T at g 1;
-        # never under the flat 10 + 1. Rows: S, k, g, T, charge.
+        # never under the flat 10 + 1. Rows: S, k, g, T, price.
         table = (
             (1, 1, 0.99, 300, -96.0959),  # the default pricing
             (2.5, 1, 0.99, 300, -238.7398),
@@ -553,8 +553,8 @@ class RewardLayerTests(unittest.TestCase):
         )
         for cost, breaks, gamma, limit, expected in table:
             with self.subTest(cost=cost, breaks=breaks, gamma=gamma, limit=limit):
-                charge = hard_break_charge(cost, gamma, limit, breaks)
-                self.assertAlmostEqual(charge, expected, places=4)
+                price = hard_break_price(cost, gamma, limit, breaks)
+                self.assertAlmostEqual(price, expected, places=4)
 
         # The start's well edge only: later ones also take progress back, and
         # test_a_hard_break_takes_back_the_progress_of_a_chain_of_any_length checks their totals.
@@ -576,13 +576,13 @@ class RewardLayerTests(unittest.TestCase):
         ceiling = {"step_limit": 300}
         # The breaks per step are the user's setting (default 1), not the soft clause count.
         (one,) = well_charges((KEY,), **ceiling)
-        self.assertAlmostEqual(one, hard_break_charge(1, 0.99, 300, 1), places=6)
+        self.assertAlmostEqual(one, hard_break_price(1, 0.99, 300, 1), places=6)
         (still_one,) = well_charges((KEY, BOUNCE), **ceiling)
-        self.assertAlmostEqual(still_one, hard_break_charge(1, 0.99, 300, 1), places=6)
+        self.assertAlmostEqual(still_one, hard_break_price(1, 0.99, 300, 1), places=6)
         (two,) = well_charges((KEY, BOUNCE), **ceiling, soft_breaks_per_step=2)
-        self.assertAlmostEqual(two, hard_break_charge(1, 0.99, 300, 2), places=6)
-        # No soft rule (it needs no step limit), charge-once soft rules, or the rule off: the flat
-        # well.
+        self.assertAlmostEqual(two, hard_break_price(1, 0.99, 300, 2), places=6)
+        # No soft rule (it needs no step limit), soft rules penalised once, or the rule off: the
+        # flat well.
         self.assertEqual(well_charges(()), {-10.0})
         self.assertEqual(well_charges((KEY,), **ceiling, recurrent_soft_penalty=False), {-10.0})
         self.assertEqual(well_charges((KEY,), hard_ceiling=False), {-10.0})

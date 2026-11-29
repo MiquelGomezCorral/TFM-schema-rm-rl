@@ -111,7 +111,7 @@ def run_section(name: str, task: dict, illustrative_task: str | None, page: Path
             },
             {
                 "type": "details",
-                "heading": f"One MONA DFA per clause ({len(clauses)} in this proposal); the reward layer works on their product",
+                "heading": f"One MONA DFA per clause ({len(clauses)} in this task); RM refinement works on their intersection",
                 "items": dfa_items(dfas),
             },
             {

@@ -90,8 +90,8 @@ def add_pricing_arguments(
 def has_pricing_level(CONFIG: Configuration) -> bool:
     """Set ``CONFIG.step_limit`` from the level named; False after a message when none is named.
 
-    The hard ceiling and the promise cost price over the step limit, so a build with either on
-    needs it.
+    The hard ceiling and the promise cost are computed over the step limit, so a build with
+    either on needs it.
     """
     CONFIG.step_limit = configured_step_limit(CONFIG)
     if (CONFIG.hard_ceiling or CONFIG.reward_promise_cost) and CONFIG.step_limit is None:
@@ -171,7 +171,7 @@ def cmd_ablate_rm(args: argparse.Namespace) -> None:
 
 
 def cmd_rebuild_rewards(args: argparse.Namespace) -> None:
-    """Rebuild a compiler bundle's Reward Machine rewards with the current reward layer."""
+    """Rebuild a compiler bundle's Reward Machine rewards with the current RM refinement."""
     CONFIG: Configuration = args_to_dataclass(args, Configuration)
     # args_to_dataclass drops None, so an omitted pricing option would read as the default: pass
     # the raw args.
@@ -338,7 +338,7 @@ if __name__ == "__main__":
         "--recurrent-soft-penalty",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Charge a soft rule's break cost at every new break (default: enabled)",
+        help="Penalise every new break of a soft rule by its break cost (default: enabled)",
     )
     generate_parser.add_argument(
         "--fold-soft-absence",
@@ -365,7 +365,7 @@ if __name__ == "__main__":
         "--promise-cost",
         dest="reward_promise_cost",
         action="store_true",
-        help="Charge -0.1 on every step while a hard promise is open (default: off)",
+        help="Penalise (-0.1) every step while a hard promise is open (default: off)",
     )
     generate_parser.add_argument(
         "--reasoning",
@@ -497,7 +497,7 @@ if __name__ == "__main__":
         "--recurrent-soft-penalty",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="compiler mode only: charge a soft rule's break cost at every new break "
+        help="compiler mode only: penalise every new break of a soft rule by its break cost "
         "(default: enabled)",
     )
     larm_parser.add_argument(
@@ -526,7 +526,7 @@ if __name__ == "__main__":
         "--promise-cost",
         dest="reward_promise_cost",
         action="store_true",
-        help="compiler mode only: charge -0.1 on every step while a hard promise is open "
+        help="compiler mode only: penalise (-0.1) every step while a hard promise is open "
         "(default: off)",
     )
     larm_parser.add_argument(
@@ -678,7 +678,7 @@ if __name__ == "__main__":
     # ======================================================================================
     rebuild_parser = subparsers.add_parser(
         "rebuild-rewards",
-        help="Write a copy of a compiler bundle with the current reward layer's rewards",
+        help="Write a copy of a compiler bundle with the current RM refinement's rewards",
     )
     rebuild_parser.add_argument(
         "--bundle",
@@ -712,7 +712,7 @@ if __name__ == "__main__":
         dest="recurrent_soft_penalty",
         action="store_const",
         const=False,
-        help="Charge each soft rule once (turn the recurrent soft penalty off); without it the "
+        help="Penalise each soft rule once (turn the recurrent soft penalty off); without it the "
         "bundle keeps the setting it records",
     )
     add_pricing_arguments(rebuild_parser, recorded=True)

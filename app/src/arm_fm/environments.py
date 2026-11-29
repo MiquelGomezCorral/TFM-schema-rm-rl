@@ -366,12 +366,12 @@ class RewardMachineObservation(gym.Wrapper):
 
 
 def _check_pay_assumptions(bundle: ArtifactBundle, env: gym.Env, CONFIG: Configuration) -> None:
-    """Refuse a bundle whose hard break charge was priced for another gamma, step limit or breaks.
+    """Refuse a bundle whose hard break price was set for another gamma, step limit or breaks.
 
-    A bundle with the promise cost on charges a hard break the promise cost of every step of the
-    step limit its manifest records, so that limit must be the run's level's (gamma plays no
-    part). A bundle whose charge is the ceiling (``ceiling_priced``) depends on all three: the
-    charge is the discounted soft ceiling of that gamma and step limit, for that many soft breaks
+    A bundle with the promise cost on penalises a hard break by the promise cost of every step of
+    the step limit its manifest records, so that limit must be the run's level's (gamma plays no
+    part). A bundle whose price is the ceiling (``ceiling_priced``) depends on all three: the
+    price is the discounted soft ceiling of that gamma and step limit, for that many soft breaks
     per step.
     """
     recorded = bundle.manifest.effective_settings

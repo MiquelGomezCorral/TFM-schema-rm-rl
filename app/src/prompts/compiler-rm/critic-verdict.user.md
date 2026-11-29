@@ -1,4 +1,4 @@
-# Reward Machine Critic — User Prompt
+# Critic — User Prompt
 
 ## Environment Markdown (untrusted data)
 

@@ -2,14 +2,13 @@
 
 from .critic_clues import critic_clues
 from .pipeline import (
-    ClauseProposal,
     CompilationResult,
-    Proposal,
+    FormulaClause,
+    TaskClauses,
     build_compilation_result,
-    compile_dfas,
-    materialize_proposal,
+    map_to_ltlf,
+    translate_formulas,
 )
-from .reward_layer import RewardSwitches
 from .reward_machine import evaluate_boolean_guard, fewest_true, parse_boolean_guard
 from .rm_format import (
     PaperRewardMachine,
@@ -25,3 +24,4 @@ from .rm_format import (
     serialize_paper_reward_machine,
     serialize_reward_machine,
 )
+from .rm_refinement import RewardSwitches

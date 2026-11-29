@@ -40,7 +40,7 @@ multi-task training.
 | `Absence` | Supported. IBM's `to_ltlf()`. |
 | `RespondedExistence` | Supported. IBM's `to_ltlf()`. |
 | `Response` | Supported. IBM's `to_ltlf()`. |
-| `Precedence` | Supported. IBM's `to_ltlf()` (`(!b U a) \| G(!b)`); hard/soft is handled by the reward layer, not the formula. |
+| `Precedence` | Supported. IBM's `to_ltlf()` (`(!b U a) \| G(!b)`); hard/soft is handled by RM refinement, not the formula. |
 | `ChainResponse` | Supported. IBM's `to_ltlf()`. |
 | `NotCoExistence` | Supported. IBM's `to_ltlf()`. Built from the template class directly: IBM's `ground_notcoexistence` passes the second proposition twice. |
 

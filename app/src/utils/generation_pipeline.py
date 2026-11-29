@@ -250,7 +250,7 @@ def embedding_artifact_path(CONFIG: Configuration, stem: str) -> Path:
 def write_embedding_artifact(result: CompilationResult, destination: Path) -> None:
     """Write one accepted task's node vectors, effective texts, and settings as JSON."""
     payload = {
-        "task": result.proposal.task,
+        "task": result.task_clauses.task,
         "environment": str(result.environment.source),
         "reward_machine": result.text,
         "proposition_semantics": {

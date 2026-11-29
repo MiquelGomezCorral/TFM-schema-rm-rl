@@ -27,24 +27,24 @@ from src.arm_fm.generation import (
 )
 from src.compiler import (
     CompilationResult,
-    Proposal,
     RewardSwitches,
+    TaskClauses,
     build_compilation_result,
-    compile_dfas,
     critic_clues,
     machine_too_large,
     machine_view,
     machine_view_note,
-    materialize_proposal,
+    map_to_ltlf,
+    translate_formulas,
 )
 from src.config import Configuration
 from src.engines import (
     STATE_FINAL,
     STATE_IN_PROGRESS,
     STATE_REJECTING,
+    GeneratorClause,
     GenericEngine,
     ImmediateEngineError,
-    ProposalSelection,
     ProposalValidationError,
     RetryableEngineError,
     retry_critic,
@@ -79,7 +79,7 @@ def generate_rm(
     write_outputs: bool = True,
     run_stats: list[dict[str, Any]] | None = None,
 ) -> bool:
-    """Propose, review, compile, and write one RM per task.
+    """Generate, compile, review, and write one RM per task.
 
     Returns True when every task was accepted and written, and False after an expected
     generation failure, which is also delivered through ``hooks.failure``. Unexpected errors
@@ -123,7 +123,7 @@ def _run_pipeline(
     write_outputs: bool = True,
     run_stats: list[dict[str, Any]] | None = None,
 ) -> None:
-    """Run every task through its bounded proposal attempts, then write the outputs."""
+    """Run every task through its bounded generation attempts, then write the outputs."""
     output_paths = prepare_outputs(CONFIG, progress)
     if write_outputs:
         preflight_paths(output_paths, overwrite=CONFIG.overwrite, kind="Output file(s)")
@@ -250,15 +250,15 @@ class _Pipeline:
         Raises:
             _ProviderOutageError: A provider error; the attempt number is kept.
         """
-        proposal_text: str | None = None
+        clauses_text: str | None = None
         compiled: CompilationResult | None = None
         self.accepted = None
         try:
-            selections, proposal_text = self._generate_proposal(task, history)
-            proposal = self._materialize_ltlf(task, selections)
-            dfas = self._compile_dfa(proposal)
-            compiled = self._build_reward_machine(proposal, dfas)
-            if not self._review_candidate(task, proposal_text, compiled, dfas, history):
+            generator_clauses, clauses_text = self._generate_clauses(task, history)
+            task_clauses = self._map_to_ltlf(task, generator_clauses)
+            dfas = self._translate_formulas(task_clauses)
+            compiled = self._build_reward_machine(task_clauses, dfas)
+            if not self._review_candidate(task, clauses_text, compiled, dfas, history):
                 return None
 
             self.accepted = self._kept(compiled)
@@ -268,11 +268,11 @@ class _Pipeline:
             return self._embed_states(compiled)
 
         except RetryableEngineError as error:
-            record_attempt_failure(self.progress, history, proposal_text, compiled, error)
+            record_attempt_failure(self.progress, history, clauses_text, compiled, error)
             raise _ProviderOutageError(str(error)) from error
         except ValueError as error:  # an invalid candidate uses up the attempt
-            self.generated = True  # also a proposal the generator returned but could not use
-            record_attempt_failure(self.progress, history, proposal_text, compiled, error)
+            self.generated = True  # also a Generator answer that could not be used
+            record_attempt_failure(self.progress, history, clauses_text, compiled, error)
             return None
         except ImmediateEngineError as error:
             self.progress.fail(str(error))
@@ -285,26 +285,26 @@ class _Pipeline:
     #                                      STAGES
     # ==================================================================================
 
-    def _generate_proposal(
+    def _generate_clauses(
         self, task: str, history: list[dict[str, object]]
-    ) -> tuple[tuple[ProposalSelection, ...], str]:
-        """Generate and log validated proposal selections."""
+    ) -> tuple[tuple[GeneratorClause, ...], str]:
+        """Generate and log the Generator's validated clauses."""
         self.progress.start(PipelineStep.GENERATE)
 
         history_text = structure_history_text(history)
-        selections = self.generator_engine.propose_task(task, history=history_text)
+        generator_clauses = self.generator_engine.generate_clauses(task, history=history_text)
         self.generated = True
-        proposal_text = clauses_json(selections)
+        clauses_text = clauses_json(generator_clauses)
 
-        self.progress.artifact("Validated proposal", proposal_text)
+        self.progress.artifact("Validated proposal", clauses_text)
         self.progress.complete()
 
-        return selections, proposal_text
+        return generator_clauses, clauses_text
 
-    def _materialize_ltlf(self, task: str, selections: Sequence[ProposalSelection]) -> Proposal:
+    def _map_to_ltlf(self, task: str, generator_clauses: Sequence[GeneratorClause]) -> TaskClauses:
         self.progress.start(PipelineStep.LTLF)
 
-        proposal = materialize_proposal(task, selections)
+        task_clauses = map_to_ltlf(task, generator_clauses)
 
         self.progress.artifact(
             "LTLf clauses",
@@ -313,26 +313,28 @@ class _Pipeline:
                     "normalized_clause": clause.normalized_clause,
                     "formula": clause.ltlf_formula,
                 }
-                for clause in proposal.clauses
+                for clause in task_clauses.clauses
             ],
         )
         self.progress.complete()
-        return proposal
+        return task_clauses
 
-    def _compile_dfa(self, proposal: Proposal) -> tuple[dict, ...]:
+    def _translate_formulas(self, task_clauses: TaskClauses) -> tuple[dict, ...]:
         self.progress.start(PipelineStep.DFA)
 
-        dfas = compile_dfas(proposal, self.CONFIG)
+        dfas = translate_formulas(task_clauses, self.CONFIG)
 
         self.progress.artifact("DFA data", dfas)
         self.progress.complete()
         return dfas
 
-    def _build_reward_machine(self, proposal: Proposal, dfas: Sequence[dict]) -> CompilationResult:
+    def _build_reward_machine(
+        self, task_clauses: TaskClauses, dfas: Sequence[dict]
+    ) -> CompilationResult:
         self.progress.start(PipelineStep.REWARD_MACHINE)
 
         compiled = build_compilation_result(
-            self.environment, proposal, dfas, RewardSwitches.from_config(self.CONFIG)
+            self.environment, task_clauses, dfas, RewardSwitches.from_config(self.CONFIG)
         )
 
         self.progress.artifact("Serialized Reward Machine", compiled.text)
@@ -381,7 +383,7 @@ class _Pipeline:
     def _review_candidate(
         self,
         task: str,
-        proposal_text: str,
+        clauses_text: str,
         compiled: CompilationResult,
         dfas: Sequence[dict],
         history: list[dict[str, object]],
@@ -391,13 +393,13 @@ class _Pipeline:
             self.progress.stage_skip(PipelineStep.CRITIC)
             return True
         self.progress.start(PipelineStep.CRITIC)
-        clues = critic_clues(compiled.proposal.clauses, dfas, compiled.reward_machine)
+        clues = critic_clues(compiled.task_clauses.clauses, dfas, compiled.reward_machine)
 
         def request_verdict():
             self.progress.check_cancelled()
             return self.critic_engine.review_candidate(
                 task,
-                clauses_json(compiled.proposal.clauses),
+                clauses_json(compiled.task_clauses.clauses),
                 compiled.text,
                 compiled.warnings,
                 clues=clues,
@@ -417,7 +419,7 @@ class _Pipeline:
         else:
             self.rejections += 1
             self.progress.complete(StepState.FAILED, critic.feedback)
-            append_history(history, proposal_text, compiled, PipelineStep.CRITIC, critic.feedback)
+            append_history(history, clauses_text, compiled, PipelineStep.CRITIC, critic.feedback)
 
         return critic.accepted
 
@@ -559,7 +561,9 @@ def tag_states(
     critic_info = {}
     if critic_dfas is not None:
         critic_info = {
-            "clues": critic_clues(compiled.proposal.clauses, critic_dfas, compiled.reward_machine),
+            "clues": critic_clues(
+                compiled.task_clauses.clauses, critic_dfas, compiled.reward_machine
+            ),
             "warnings": "\n".join(f"- {warning}" for warning in compiled.warnings),
         }
     describe = partial(engine.describe_states, task, **critic_info)
@@ -622,7 +626,7 @@ def _tagger_facts(compiled: CompilationResult) -> dict[str, str]:
     """The run facts the state tagger reads beside the node list."""
     return {
         "Environment": compiled.environment.markdown,
-        "Task": compiled.proposal.task,
-        "Clauses": clauses_json(compiled.proposal.clauses),
+        "Task": compiled.task_clauses.task,
+        "Clauses": clauses_json(compiled.task_clauses.clauses),
         "Reward Machine": compiled.text,
     }

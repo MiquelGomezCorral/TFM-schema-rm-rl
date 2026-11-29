@@ -37,7 +37,7 @@ class EndJudgment:
     hard_failed_reward: float
     soft_failed_reward: float
 
-    def end_charge(self, state: int | str) -> float:
+    def end_penalty(self, state: int | str) -> float:
         """The failed rewards owed for the promises open in ``state``."""
         for name, hard, soft in self.pending:
             if name == state:

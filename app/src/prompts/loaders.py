@@ -11,7 +11,7 @@ from typing import Literal
 PromptFamily = Literal["compiler", "arm_fm", "repair"]
 PromptAgent = Literal[
     "labeling_repair",
-    "creator",
+    "generator",
     "critic",
     "rm_tagger",
     "rm_tagger_critic_info",
@@ -24,7 +24,7 @@ PromptAgent = Literal[
 ]
 PromptKind = Literal["system", "user"]
 
-# The creator and critic system prompts share one description of IBM's templates and of the
+# The Generator and Critic system prompts share one description of IBM's templates and of the
 # hard/soft priorities; their placeholders take the two parts of this file, split at the marker.
 DECLARE_FILE = "declare-templates.md"
 DECLARE_SPLIT = "<!-- priorities -->"
@@ -34,8 +34,8 @@ PROMPTS = {
     "compiler": {
         "directory": "compiler-rm",
         "files": {
-            "creator": "reward-ltlf-creator",
-            "critic": "reward-machine-critic",
+            "generator": "generator-clauses",
+            "critic": "critic-verdict",
             "rm_tagger": "reward-machine-tagger",
             # User prompt only: the sections ``Configuration.tagger_critic_info`` appends.
             "rm_tagger_critic_info": "reward-machine-tagger-critic-info",

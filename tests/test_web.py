@@ -137,7 +137,7 @@ class WebTests(unittest.TestCase):
                         else None,
                     ),
                     patch(
-                        "scripts.generate_rm.compile_dfas",
+                        "scripts.generate_rm.translate_formulas",
                         return_value=(dfa,),
                     ),
                 ):
@@ -479,7 +479,7 @@ class WebTests(unittest.TestCase):
         controller._status = RunState.COMPLETED
         controller._results = (
             SimpleNamespace(
-                proposal=SimpleNamespace(task="finish"),
+                task_clauses=SimpleNamespace(task="finish"),
                 text="rm",
                 reward_machine=RewardMachineStructure((0,), 0, 0, (), ()),
                 bundle_path=Path("out-bundle"),

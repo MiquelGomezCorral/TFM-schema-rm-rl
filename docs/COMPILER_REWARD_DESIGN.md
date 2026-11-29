@@ -1,7 +1,7 @@
-# Compiler redesign: IBM nl2ltl, FL-AT, and the reward layer
+# Compiler redesign: IBM nl2ltl, FL-AT, and RM refinement
 
 Status: **implemented and merged.** This records what we checked, what we decided, and why,
-from the design discussion of 2026-10-12, kept up to date as the reward layer changed (last
+from the design discussion of 2026-10-12, kept up to date as RM refinement changed (last
 change 2026-11-15). The code is in `app/src/compiler/`; "Compiler before the redesign" below
 describes the compiler it replaced.
 
@@ -22,10 +22,10 @@ Every claim is marked with how it was checked:
    grounding helper is skipped: **[code]** `ground_notcoexistence` passes the second proposition
    twice (`dependencies/nl2ltl/nl2ltl/engines/grounding.py:108-111`), so building the template
    classes directly is both simpler and correct.
-3. **FL-AT fork** compiles each formula to a DFA with MONA and builds the synchronous product
-   of all clause DFAs. One small addition: it also returns, for each product state, the tuple
+3. **FL-AT fork** compiles each formula to a DFA with MONA and builds the synchronous intersection
+   of all clause DFAs. One small addition: it also returns, for each intersection state, the tuple
    of per-clause DFA states (`sdict`).
-4. **Our cleanup layer** turns that product into the final Reward Machine: hard pruning and
+4. **Our RM refinement** turns that intersection into the final Reward Machine: outcome marking and
    rewards, then a merge of equivalent states (`minimize_machine`, on by default since 2026-11-21).
 5. **One critic** reviews the task, the clauses and the compiled RM before state descriptions.
 
@@ -43,12 +43,12 @@ the rest.
   pattern; our tasks need several clauses ("get the key, then open the door, then reach the
   goal").
 - **[decision] IBM's formulas for every pattern.** Today's compiler replaced IBM's `Precedence`
-  with custom soft/hard formulas. With hard/soft moved to the reward layer, there is no reason
+  with custom soft/hard formulas. With hard/soft moved to RM refinement, there is no reason
   to keep a non-IBM formula.
 - **[decision] Keep the FL-AT fork, add only `sdict`.** The fork does not change what FL-AT
   builds; it makes FL-AT a library and safer (facts below). Going back to upstream would mean
   redoing those fixes.
-- **[decision] All new logic lives in one layer after FL-AT.** IBM and FL-AT stay as original as
+- **[decision] All new logic lives in RM refinement, after FL-AT.** IBM and FL-AT stay as original as
   possible, so it stays clear what is theirs and what is ours.
 
 ## Facts we checked
@@ -57,7 +57,7 @@ the rest.
 
 - **[code] It does not post-process FL-AT's Reward Machine.** It calls only
   `flat_tool.compile_dfa` per clause (`app/src/compiler/pipeline.py:102`) and rebuilds the RM
-  itself: completion, minimization, per-pattern shape checks, rewards and the product in
+  itself: completion, minimization, per-pattern shape checks, rewards and the intersection in
   `app/src/compiler/reward_machine.py`. This is the part the redesign replaces.
 - **[code] Its serializer leaves out 0-reward self-loops** (no matching edge means "stay"), so
   loops look "missing" next to FL-AT or ARM-FM output (`app/src/compiler/rm_format.py`).
@@ -89,18 +89,18 @@ the rest.
   `dependencies/Flat/functions/functions.py:111,304,358`). Every formula only earns a reward;
   there is no hard/soft notion.
 - **[run] FL-AT's original rewards repeat.** `add_reward` puts the formula's reward on every
-  accepting DFA state, and each product edge pays the sum over clauses whose DFA is accepting
+  accepting DFA state, and each intersection edge pays the sum over clauses whose DFA is accepting
   after the step. A finished clause is paid again on every later step.
 - **[run] Removing self-loop rewards is not enough with several clauses.** For "get the key and
   open the door" (two `Existence`), the edge that opens the door still pays 0.2 instead of 0.1,
-  because the key is paid again. FL-AT renames product tuples to plain state names, so its
+  because the key is paid again. FL-AT renames intersection tuples to plain state names, so its
   output cannot show which part is the repeat. Evidence page:
   `.git/agent-memory/artifacts/flat-vs-ours-rm/` (scripts included).
 - **[run] Under FL-AT's rewards, rule-like templates pay for doing nothing.** `Absence`,
   `RespondedExistence`, `Response`, IBM `Precedence`, `ChainResponse` and `NotCoExistence` all
   pay 0.1 every step the rule simply holds. `Response` and `ChainResponse` also have a rewarded
   cycle (S1 -> S2 -> S1) that stays farmable even after removing self-loop rewards.
-- **[run] The product already has the "sections" a soft rule needs.** For
+- **[run] The intersection already has the "sections" a soft rule needs.** For
   `F goal` + `G !lava` there is a clean part (S1 -> S3) and a touched-lava part (S2 -> S4), and
   the goal is still reachable after lava. FL-AT only marks S3 accepting.
 - **[run] Goal + Response needs no end-of-episode check.** For `F goal` + `G(a -> F b)`:
@@ -111,7 +111,7 @@ the rest.
   (upstream wrote `formula.mona` in the working folder through `os.system`), strict MONA output
   parsing, removal of MONA's provably do-nothing start state, regex-based proposition renaming
   (upstream split strings and ran `eval` on labels), and a plain dict output.
-- **[code] The per-clause tuple already exists inside FL-AT's product** (`sdict`,
+- **[code] The per-clause tuple already exists inside FL-AT's intersection** (`sdict`,
   `dependencies/Flat/functions/functions.py:315`); FL-AT just does not return it.
 
 ### Shaping and pattern behavior
@@ -119,14 +119,14 @@ the rest.
 - **[run] Goals vs rules can be told apart from the DFA alone:** is the clause satisfied when
   nothing happens? `Existence` and `ExistenceTwo`: no, so they are goals. The other six
   templates: yes, so they are rules. No hand-written template list is needed.
-- **[run] Shortest distance to the goal is the wrong progress measure.** The product has
+- **[run] Shortest distance to the goal is the wrong progress measure.** The intersection has
   shortcut edges where two events happen on the same step (key and door at once), so the start
   already looks one step from done and "get the key" pays nothing. The longest remaining path
   fixes it: in a scratch prototype the key step paid in all three examples (key and door;
   key strictly before door; key preferably before door), and opening the door first in the
   strict version cost -1.
 
-## Decisions on the reward layer
+## Decisions on RM refinement
 
 ### Rewards
 
@@ -168,14 +168,14 @@ the rest.
   because the environment may never produce the shortcut. Since 2026-11-19 this per-clause measure
   pays the soft clauses, and every clause when the machine has no final; the hard stages of a
   machine with a final read the machine's own distance (next entries). Each clause is measured on the DFA the
-  product uses (for a soft rule, the re-armed one). Its accepting states absorb: their outgoing
+  intersection uses (for a soft rule, the re-armed one). Its accepting states absorb: their outgoing
   edges are left out, so a rule that is satisfied again and then opens again does not push the
   score away from it, and a rule that waits for an answer (`Response`) still has a distance. Each
   cycle of that DFA is collapsed to one node, so its states score alike. A violated clause counts
-  0: a broken soft rule was already charged its break cost (`soft_break_cost`, 1), and a broken
+  0: a broken soft rule was already penalised by its break cost (`soft_break_cost`, 1), and a broken
   hard rule is the well. A clause's own break-and-repair loop passes through its accepting state, so the collapse does not
-  touch it. The product is never collapsed, so a loop between two states that both owe something
-  pays -x one way and +x the other; the old longest path of the whole product paid such a loop 0,
+  touch it. The intersection is never collapsed, so a loop between two states that both owe something
+  pays -x one way and +x the other; the old longest path of the whole intersection paid such a loop 0,
   and priced the same event differently depending on what else was pending. The sum around any
   loop is still 0, so nothing can be farmed without the learner's discount (with it, a loop can
   pay a little: see "The pay is undiscounted, the learner is not" above).
@@ -187,12 +187,12 @@ the rest.
   (next entry).
 - **[decision] Hard progress reads the machine (2026-11-19).** With a final state, the pay for a
   hard stage is `Phi(source) - Phi(destination)` with `Phi(u)` the fewest events that take the
-  product from `u` to a final state, one unit per event (`_events_to_final`). An edge costs the
+  intersection from `u` to a final state, one unit per event (`_events_to_final`). An edge costs the
   positive propositions its guard needs, at least 1, and self-loops and edges into the well are
   left out of that graph (the well edge is priced apart: next entry). Why: a chain "a, then b,
   then c" is `Existence(c)` + `Precedence(b, c)` + `Precedence(a, b)`, and only `Existence` owed a step, so the chain paid 0, 0, 0 and everything at
   the goal (doorkey 0, 0, +11). The machine already has the chain; the measure read the rules
-  instead. A plain hop count is wrong: `Precedence` lets two events share a step, so the product
+  instead. A plain hop count is wrong: `Precedence` lets two events share a step, so the intersection
   keeps a direct start-to-final edge and the start looks one step from done; counting the events
   an edge needs fixes that (a prototype with plain hops fixed 0 and broke 15 to 26 passing sets).
   The per-clause soft stages and the no-final measure above stay as they were. No scaling: a chain
@@ -211,18 +211,18 @@ the rest.
 - **[decision] A hard break takes back the progress made since the start (2026-11-19).** A chain
   pays on the way, and the edge into the well paid no progress, so a break after `k` events totalled
   `-H + k`: doorkey (form B) with lava after one key step paid -9 and after two steps -8, against -10
-  for lava at once; with soft rules re-arming (the ceiling charge, -96.0959) 6 stored sets, all
+  for lava at once; with soft rules re-arming (the ceiling price, -96.0959) 6 stored sets, all
   `cx-goal-many-rules`, had a break path that paid at least the soft ending (`~p3`: -94.0959 against
   -95.0959), so breaking the hard rule beat the soft stream. The check missed it: it reads the
   mildest well edge, not path totals. Now the edge into the well also pays
-  `PROGRESS_REWARD * min(0, Phi(source) - Phi(start))`, added to the well charge, the finite end
-  charge of the leaving state and the promise cost (the step limit's worth since 2026-11-20, see
+  `PROGRESS_REWARD * min(0, Phi(source) - Phi(start))`, added to the well price, the finite end
+  penalty of the leaving state and the promise cost (the step limit's worth since 2026-11-20, see
   the promise cost decision). `Phi` is the potential `_progress` already
-  uses and `start` the machine's real start (after `_drop_pre_step_start`), so a hard break totals
-  the well charge plus the end charge of the state it leaves whatever came before (doorkey with lava
+  uses and `start` the machine's real start (after `_merge_start_state`), so a hard break totals
+  the well price plus the end penalty of the state it leaves whatever came before (doorkey with lava
   after one and two steps: -10 and -10; `~p3` from the progress state: -98.0959 after +2). The clamp
-  `min(0, ...)` takes back the progress since the start (the potential difference) and never pays a charge back: a hard `Response` trigger that
-  leaves the machine further from done than the start charged -1, and the literal refund
+  `min(0, ...)` takes back the progress since the start (the potential difference) and never pays a penalty back: a hard `Response` trigger that
+  leaves the machine further from done than the start gave -1, and the literal refund
   (`Phi(source) - Phi(start)`) pays that +1 back, which breaks the pay order in 3 stored sets
   (`shop-serve~p3`, no goal, pays +3 on a hard break; `cx-rules-only`, 2 sets, ties the soft and the
   hard break) and in every ceiling machine with a hard `Response` and a soft rule. The refund is the
@@ -235,28 +235,28 @@ the rest.
   later than the progress it takes back, so a small share of the progress stays (a break episode
   still never beats the safe one in any real set).
 - **[decision] With no final state, progress needs no other target.** A rule-only task has no
-  final. A product state where each clause is satisfied (accepting) or violated, and none is
+  final. An intersection state where each clause is satisfied (accepting) or violated, and none is
   waiting for something to happen, owes 0 in every clause, so it sits at `Phi = 0` without a
   special case. A state from which no such state (a final, in a goal task) can be reached, and
   the edge into it, pay no progress: otherwise a step into a dead end would pay for getting
   nowhere. An edge into a well is not paid progress either: it takes the progress made back
   (previous entry). A machine with a final pays the same
-  per-clause progress (it used to be the longest path of the product to the final), and a soft
+  per-clause progress (it used to be the longest path of the intersection to the final), and a soft
   clause that starts or stops waiting counts as paid there too. The simulation of the earlier
   rule, the numbers and the dead-end witness: [rule-only progress](paper/rule-only-progress/README.md);
   the new rule on three examples: [rule-only rewards](paper/rule-only-rewards/README.md).
 - **[run + decision] The duplicate start is dropped, so an idle first step pays 0.** MONA gives
   each rule clause a "no step yet" start state that is left on the first step and never re-entered.
-  On every input it goes where the state after an idle step goes, so the product carried one extra
+  On every input it goes where the state after an idle step goes, so the intersection carried one extra
   start that would sit one step further from the goal and pay +0.1 for doing nothing. After the hard
-  passes, `_drop_pre_step_start` removes that start and makes its idle successor the start, but only
+  passes, `_merge_start_state` removes that start and makes its idle successor the start, but only
   when nothing re-enters it, the successor is neither the well nor a final, and both states go to
   the same state on every valuation; otherwise the RM is left as is. Same machine, one state fewer:
   19 of the 25 T2.1 RMs (every task with a rule clause) lost exactly that state, with every reward
   and walk total unchanged (`samples/start_merge_check.py`, 25/25). This replaced an earlier fix
   that only gave the start its successor's progress score.
-- **[decision] No infinities.** An edge into a well gets a finite charge: the well's -1 plus the end
-  charge of the state the edge leaves (user, 2026-11-11; see "The end judgment"), and since
+- **[decision] No infinities.** An edge into a well gets a finite price: the well's -1 plus the end
+  penalty of the state the edge leaves (user, 2026-11-11; see "The end judgment"), and since
   2026-11-19 the progress made since the start taken back, at most that much ("A hard break takes
   back the progress made"). Ng's theorem also needs a bounded score. Some papers use -infinity for
   rejecting states; we do not need it.
@@ -272,7 +272,7 @@ how the rewards are built, and one check on the finished RM.
   (the cycles inside one clause's DFA are collapsed, so those states share a score and pay 0
   between them). The other rewards cannot repeat
   for gain: the finish reward (10) and the soft finish penalty are paid only on edges into the final, the well's
-  charge (-10 plus the open promises, and the progress taken back) only on edges into the well,
+  price (-10 plus the open promises, and the progress taken back) only on edges into the well,
   and both are absorbing. A soft
   break costs `soft_break_cost` (1) and is not refunded: the clause a step breaks pays no progress
   on that step, so the break step pays -1 at any chain weight W (1 plus the weights of the rules it
@@ -285,12 +285,12 @@ how the rewards are built, and one check on the finished RM.
   loses reward on every lap. With the switch off a broken clause
   stays broken (its DFA cannot leave a violated state), so the break is paid once. Dropping the duplicate start removes a state and its edges
   and adds none, so it cannot open a loop.
-- **[code] Checked on every RM.** After the rewards are set, `_has_positive_cycle` in
-  `app/src/compiler/reward_layer.py` runs Bellman-Ford on the undiscounted rewards: if the best
+- **[code] Checked on every RM.** After the rewards are set, `_has_rewarding_loop` in
+  `app/src/compiler/rm_refinement.py` runs Bellman-Ford on the undiscounted rewards: if the best
   total reachable at some state still grows after as many rounds as there are states, a loop pays
   more than 0, and the compile fails with "Reward Machine has a positive reward cycle".
 - **[run] Tested.** The T2.1 live test (27 clause sets, all eight templates, hard and soft)
-  checked every RM for a positive loop with its own networkx code: none found, 253/253 checks.
+  checked every RM for a rewarding loop with its own networkx code: none found, 253/253 checks.
 
 ### Why shorter RM paths get no extra reward
 
@@ -316,9 +316,9 @@ for three reasons.
 
 ### Graph passes and the library behind them
 
-The reward layer runs its graph passes with [networkx](https://networkx.org/) 3.6 (declared in
+RM refinement runs its graph passes with [networkx](https://networkx.org/) 3.6 (declared in
 `requirements.txt` and `pyproject.toml`; it also arrives through FL-AT's `dd`). Each call, where
-it is used in `app/src/compiler/reward_layer.py`, and the algorithm behind it:
+it is used in `app/src/compiler/rm_refinement.py`, and the algorithm behind it:
 
 | Call | Used for | Algorithm |
 |---|---|---|
@@ -327,7 +327,7 @@ it is used in `app/src/compiler/reward_layer.py`, and the algorithm behind it:
 | `nx.condensation` | collapse every loop of one clause's DFA into one node before measuring what the clause still owes (`_steps_to_accept`) | strongly connected components: Tarjan's algorithm with Nuutila's changes (Tarjan 1972; Nuutila & Soisalon-Soininen 1994) |
 | `nx.topological_sort` | visit that collapsed DFA from its accepting states backwards to get each state's longest remaining path | topological order (Manber 1989); the longest path itself is a short loop of ours: `steps = 0` at an accepting state, else `1 + max(steps of the successors)` |
 
-The positive-loop check is our own Bellman-Ford (Bellman 1958), about ten lines, run on
+The loop check is our own Bellman-Ford (Bellman 1958), about ten lines, run on
 the finished RM.
 
 ### Hard and soft
@@ -336,12 +336,12 @@ the finished RM.
   never changes the LTLf formula. Soft changes rewards and, with recurrent soft rules on,
   re-arms a broken soft rule (edges only, no new states); hard changes rewards and the RM's
   structure.
-- **[decision] Soft is what FL-AT's product gives for free.** The agent may finish in a bad
+- **[decision] Soft is what FL-AT's intersection gives for free.** The agent may finish in a bad
   state but pays a penalty. Keeping a preference earns nothing: the +0.25 finish bonus for a kept
   soft clause was removed in both switch positions (2026-10-23, user: it is redundant next to the
   penalty; it reversed 2026-10-12). A soft rule ("if possible never touch lava") keeps the clean
   and the touched section, and entering the touched section pays -0.5; with the recurrent soft
-  penalty off that is the only charge, with it on the next break pays again (next section).
+  penalty off that is the only penalty, with it on the next break pays again (next section).
 - **[decision] Hard means the agent cannot finish in a bad state.** A permanent violation goes
   to one shared well (penalty, episode ends). A fixable one, such as a pending `Response`, only
   blocks finishing until it is fixed; it never ends the episode early.
@@ -355,7 +355,7 @@ the finished RM.
   clause still open (the end judgment, -0.5 per open soft clause).
 - **[decision] A final state judges on its last edge; an end the environment forces is judged where
   it happens.** Reaching a final state ends the episode, so the rule is judged on that last edge.
-  An episode the environment ends first (the time limit, or a termination) is charged for each
+  An episode the environment ends first (the time limit, or a termination) is penalised for each
   promise still open in the RM state, in every compiled machine, with or without a goal (see "The
   end judgment"). This reverses the earlier "no end-of-episode check in the RM", which left such a
   run with the flat time-limit penalty and nothing else.
@@ -368,10 +368,10 @@ the finished RM.
 ### Recurrent soft rules
 
 - **[decision] Why.** An LTLf formula gives one verdict per trace: it says whether a rule was broken,
-  not how often. So a soft rule's break was charged once per episode: an agent that broke a preference 15 times got the
+  not how often. So a soft rule's break was penalised once per episode: an agent that broke a preference 15 times got the
   same reward as one that broke it once. With recurrent soft rules on (`--recurrent-soft-penalty`,
   the default, also a web checkbox, recorded in every run) each new break costs -0.5.
-  `--no-recurrent-soft-penalty` keeps the single charge. Decided 2026-10-23 (user and supervisor).
+  `--no-recurrent-soft-penalty` keeps the single penalty. Decided 2026-10-23 (user and supervisor).
 - **[decision] What.** It applies to a soft clause of `Absence`, `Precedence`, `ChainResponse` or
   `NotCoExistence`, the four templates whose DFA has a violated state. The others stay as they were:
   - `Existence` and `ExistenceTwo` are goals; paying again would invite reward farming.
@@ -380,41 +380,41 @@ the finished RM.
     the rule holds while `Response` leaves the last `x` unanswered (see the
     [note](paper/recurrent-soft-rules/README.md#rules-that-only-say-eventually-no-repeat)).
   - `Response` already re-arms; its DFA has no violated state.
-- **[code] How.** `_rearm_violated` (`app/src/compiler/reward_layer.py`) rewrites a copy of the
-  soft clause's DFA before FL-AT builds the product:
+- **[code] How.** `_rearm_violated` (`app/src/compiler/rm_refinement.py`) rewrites a copy of the
+  soft clause's DFA before FL-AT builds the intersection:
   - The states are labeled first, on the original DFA. A re-armed state is no longer a trap, so
     labeled afterwards it would read as pending, and the -0.5 (a step from a not-violated state
     into a violated one) would never fire.
   - Each violated state drops its own edges and copies the edges of the DFA's start state (MONA's
     "no step yet" state). A copied edge keeps its destination, except that an edge into a violated
     state loops on the state instead: a step that breaks the rule again while it is still broken
-    is charged again as a new break, and the rule is armed again on the next step.
+    is penalised again as a new break, and the rule is armed again on the next step.
   - No state is added and no table is needed. Hard clauses, and every clause with the switch off,
     reach FL-AT unchanged. The input DFAs are not mutated.
 - **[run] Shape.** Each of the four templates has a start `S1`, an idle twin `S2` with the same
   successors, and one absorbing violated state; no copied edge points back at `S1`, so the start
   merge still applies. A single soft rule keeps its RM state count.
 - **[code] A soft `Absence` folds its broken state.** The re-armed violated state has the same
-  exits as `S2`, so `_violated_twins` pairs them and `_clause_product` folds each product state that
-  differs only by that state into one. The break stays as an edge mark (`_Product.breaks`) that
-  `_price_edges` charges and `_progress` does not refund, so every trace pays as before and
+  exits as `S2`, so `_violated_twins` pairs them and `_intersect_clauses` folds each intersection state that
+  differs only by that state into one. The break stays as an edge mark (`_Intersection.breaks`) that
+  `_assign_rewards` penalises and `_progress` does not refund, so every trace pays as before and
   `lanes-rules` shrinks from 5 states to 2 (start and well). It applies to a soft `Absence` only
-  (`_is_absence`: one proposition, and every live state breaks on it, so a break is charged alike
+  (`_is_absence`: one proposition, and every live state breaks on it, so a break is penalised alike
   from all of them); `Precedence`, `ChainResponse` and `NotCoExistence` have the same twin and are
   left as they were.
   - The fold is the setting `fold_soft_absence` (on by default; `--no-fold-soft-absence` on
     `generate-rm` and `generate-larm`). It needs the recurrent soft penalty: with the penalty off
     nothing is re-armed and nothing folds. The manifest records it. With it off the machine is the
-    one the layer built before the fold, state for state.
+    one RM refinement built before the fold, state for state.
   - `rebuild-rewards` and `ablate-rm` keep the recorded value and cannot change the states, so
     they refuse a bundle that records no `fold_soft_absence` when the fold would change its
     states (a soft `Absence`): it was made without the fold, so it has to be rebuilt (generated
     again). `rebuild-rewards --charge-once` needs a bundle built with `--no-fold-soft-absence`:
-    charging once brings back the broken state that the fold removed.
+    penalising once brings back the broken state that the fold removed.
 - **[run] The supervisor's examples** (`x` and `y` are the template's `a` and `b`, `-` is a step
-  with neither). With the switch on, each row charges:
+  with neither). With the switch on, each row costs:
 
-  | Template | Steps | Charges |
+  | Template | Steps | Penalties |
   |---|---|---|
   | `Absence(x)` | `x x` | 2 |
   | `Absence(x)` | `x !x x` | 2 |
@@ -426,16 +426,16 @@ the finished RM.
   | `NotCoExistence(x, y)` | `x y x` | 1 |
   | `NotCoExistence(x, y)` | `x y x y` | 2 |
 
-  With the switch off, each row charges at most 1.
+  With the switch off, each row costs at most 1.
 
-- **[decision] The charge is per new break.** A step that breaks the rule again while it is still
-  broken is charged again as a new break, and a clean step arms the rule again. `Absence(x)` on
-  `x x x` charges 3, on `x - x x` charges 3; `Precedence(x, y)` on `y y` charges 2. The accepted
+- **[decision] The penalty is per new break.** A step that breaks the rule again while it is still
+  broken is penalised again as a new break, and a clean step arms the rule again. `Absence(x)` on
+  `x x x` costs 3, on `x - x x` costs 3; `Precedence(x, y)` on `y y` costs 2. The accepted
   `ChainResponse` result `x x -` = 1 stays: the first `x` opens the answer owed, the second `x`
-  breaks it and is charged once, and the clean step after it breaks nothing.
+  breaks it and is penalised once, and the clean step after it breaks nothing.
 - **[run] Progress is re-scored.** A violated clause counts 0 and the re-armed rule's clean state
   is accepting, so the rule owes 0 before and after a break and the break step pays -0.5 plus no
-  progress for that rule. (Before 2026-11-11 the re-arm joined the clean and the broken product
+  progress for that rule. (Before 2026-11-11 the re-arm joined the clean and the broken intersection
   state into one loop, and `_progress` paid 0 inside the merged loop.) With a hard
   `Existence(at_goal)` and a soft `Absence(key_lost)`:
 
@@ -450,12 +450,12 @@ the finished RM.
   supervisor's examples" above).
   The first version of this table, from before the per-clause progress of 2026-11-11, read
   1.45 / -0.4 / 0.7 without the change, 1.2 / -0.4 / 0.7 Off and 1.1 / -0.5 / 0.6 On. Off moved
-  because the old longest path of the product paid progress on the break step and the per-clause
+  because the old longest path of the intersection paid progress on the break step and the per-clause
   count does not.
   The gap between a clean and a one-break finish stays 0.5. Against the off position a clean
   finish can lose 0.1 (`Absence`, `ChainResponse`) or 0.2 (`NotCoExistence`) of progress.
-- **[run] The product can grow with several soft rules.** The re-arm adds edges between states
-  that were separate, so the product of two or more rules can reach more states than before: 8 of
+- **[run] The intersection can grow with several soft rules.** The re-arm adds edges between states
+  that were separate, so the intersection of two or more rules can reach more states than before: 8 of
   the 12 pairs of the four templates grew, and all four with a goal went from 11 to 13 states.
 - **[decision] Forced breaks.** Tasks are assumed free of contradictions (above), so a soft rule
   that every way of finishing must break is not checked. With n forced breaks, finishing pays
@@ -470,7 +470,7 @@ The pay is in whole units since 2026-11-17 (`Configuration.PROGRESS_REWARD` = 1,
 well -10); the 0.1 and 0.5 figures in the sections above are from before that change.
 
 - **[run + decision] The defect.** With the old defaults (soft break cost 5, flat hard break -10,
-  recurrent soft charging) a stream of soft breaks costs more than one hard break: the forcing
+  recurrent soft penalties) a stream of soft breaks costs more than one hard break: the forcing
   card `lanes-rules` pays -475 at gamma 0.99 over 300 steps for the worst stream of soft breaks
   against -10 for letting a zombie through the top lane, so breaking the hard rule pays better.
   `check-pay-order` flags it ("soft break must pay more than hard break"); the E2 runs measured
@@ -478,18 +478,18 @@ well -10); the 0.1 and 0.5 figures in the sections above are from before that ch
   option), 9 failed that line, and none fails it with the defaults below (offline sweep,
   2026-11-19, MONA and no model call).
 - **[decision] The default is the ceiling at a soft break cost of 1** (`Configuration.hard_ceiling`
-  on, `soft_break_cost` 1). Where soft rules repeat, the edge into the well charges
+  on, `soft_break_cost` 1). Where soft rules repeat, the edge into the well costs
   `-(max(10, N x S x (1 - g^T) / (1 - g)) + 1)`, with `S` the soft break cost, `N` the soft breaks
-  one step can charge (`soft_breaks_per_step`, default 1: it depends on the environment and the
+  one step can penalise (`soft_breaks_per_step`, default 1: it depends on the environment and the
   task, so the user sets it), `g` the training discount and `T` the level's step limit; `g = 1`
-  reads `(1 - g^T) / (1 - g)` as `T` (`hard_break_charge`, `app/src/compiler/reward_layer.py`).
+  reads `(1 - g^T) / (1 - g)` as `T` (`hard_break_price`, `app/src/compiler/rm_refinement.py`).
   The worst stream of soft breaks, discounted from the first step, costs the ceiling, so one more
   unit makes the hard break always dearer. `S` 1, `N` 1, `g` 0.99, `T` 300 gives -96.0959; `T` 576,
   -100.694; at `T` 5 and `g` 0.9 the flat -10 is the larger and stays. A machine with no soft rule,
   or with `--charge-once`, keeps the flat -10: no stream to outweigh. `S` is 1 because at 2.5 and
   above the agents learned to idle (E2), and the ceiling already makes the stream safe.
 - **[decision] `N` stays 1, also where two soft rules can break on one step** (user, 2026-11-21).
-  Each broken soft rule still charges, so two on one step cost 2 (`lanes-rules`: a side breach and a
+  Each broken soft rule is still penalised, so two on one step cost 2 (`lanes-rules`: a side breach and a
   trampled plant). The ceiling then covers one break per step only: a stream of double breaks on
   every step could, in theory, cost more than the hard break (-190.192 against -96.0959 at `g` 0.99,
   `T` 300), and the pay-order check run with `--soft-breaks-per-step 2` fails such a machine. No run
@@ -507,7 +507,7 @@ well -10); the 0.1 and 0.5 figures in the sections above are from before that ch
   `soft_breaks_per_step`, `gamma`, `step_limit` and `hard_ceiling` (`effective_settings`), and
   `train-rl` refuses a run whose gamma, step limit or breaks per step differ from them.
   `generate-larm` (compiler mode) and `rebuild-rewards` run the pay-order check on the bundle they
-  built and store `effective_settings["pay_order"]` (`ok`, the hard break charge, the summary
+  built and store `effective_settings["pay_order"]` (`ok`, the hard break price, the summary
   line); a broken order prints a warning and nothing is refused. With no step limit, or if the check
   itself fails, the record says `not checked: no step limit` or `check failed: <error>` (`ok` is
   null) and a warning prints, so a run that cost model calls never loses its bundle.
@@ -518,7 +518,7 @@ well -10); the 0.1 and 0.5 figures in the sections above are from before that ch
 - **[run] What it does not fix.** The order "started must pay more than not started" fails on
   clause shape, not on price: a machine with no `Existence` per milestone (a `Precedence` chain,
   a rule-only task) has no step that pays progress before the end. 56 of the 111 expected clause
-  sets fail it with the new defaults and with every soft break free of charge, so pricing
+  sets fail it with the new defaults and with every soft break free of penalty, so pricing
   cannot cure it. The progress pay was unchanged at that point and these cards were only reported.
   Since 2026-11-19 a machine with a final pays the steps of a `Precedence` chain too (see "Hard
   progress reads the machine"); a rule-only task of `Precedence` rules still pays no progress
@@ -551,19 +551,19 @@ well -10); the 0.1 and 0.5 figures in the sections above are from before that ch
    small DFA, so it is exact, not a guess (matches the four-valued monitors of De Giacomo et al.
    2020). Each clause DFA must be total, with exactly one transition per valuation; a missing or
    duplicated transition is a compile error naming the clause. The labels come from the original
-   DFAs; with recurrent soft rules on, the soft clauses are then re-armed on a copy, and the product
+   DFAs; with recurrent soft rules on, the soft clauses are then re-armed on a copy, and the intersection
    keeps those labels (see "Recurrent soft rules").
 2. **Redirect hard violations:** every edge whose target has a hard clause violated goes to one
    shared well instead.
 3. **Remove "final" where a hard clause is not satisfied** (for example "goal done, `Response`
-   pending"). The state already exists in FL-AT's product; it just stops counting as final.
+   pending"). The state already exists in FL-AT's intersection; it just stops counting as final.
 4. **Send hopeless states to the well:** states from which no final state is reachable any more.
    Otherwise the agent could wander forever in a part of the RM that can never finish.
 5. **Prune states unreachable from the start.** After the redirects, states that were targets can
    be left with no incoming edges.
    Then **drop the duplicate start** when it matches its idle successor on every input (see
    Rewards above). Apart from joining the finals into one node and hard violations into one well,
-   this is the only merge the layer does. It keeps every reward because no catalog template is
+   this is the only merge RM refinement does. It keeps every reward because no catalog template is
    broken by an idle step, so the soft terms price the old start and its successor alike.
 6. **Minimization: deferred (decision 2026-10-12), on by default since 2026-11-21.** It works only with the right starting
    groups: one final group, one well group, and the other states split by which soft clauses are
@@ -572,9 +572,9 @@ well -10); the 0.1 and 0.5 figures in the sections above are from before that ch
    from final / not final only merges the clean and the touched sections (S1 with S2, S3 with S4):
    the mirror edge S1 -> S2 looks like "stay in my group", the same as S2's own lava self-loop.
    With the soft-violation split they stay apart. The gain (fewer states to describe and embed)
-   is small next to that risk, so the first version skips it; FL-AT's product is kept as is
+   is small next to that risk, so the first version skips it; FL-AT's intersection is kept as is
    after pruning. A re-armed violated state keeps its violated label, so that split still holds.
-   Since 2026-11-21 `minimize_machine` (`_merge_equivalent` in `app/src/compiler/reward_layer.py`) merges
+   Since 2026-11-21 `minimize_machine` (`_merge_equivalent` in `app/src/compiler/rm_refinement.py`) merges
    only states with the same pay on every step, the same end and the same next states, so the
    lava case above stays split. It does merge a soft rule's kept and broken states when the
    recurrent penalty makes them act alike (10 of 131 card answers); see
@@ -593,7 +593,7 @@ having conflicting clauses.
   runs. Only declared finals count: the ARM-FM authors' released RMs declare none, so imported
   author bundles end on the environment or the time limit (an inferred final can come before the
   environment goal). Hitting the time limit adds -0.5 to the RM reward, except for a machine with an
-  end judgment, which charges its open promises instead (see "The end judgment"). Source:
+  end judgment, which penalises its open promises instead (see "The end judgment"). Source:
   Toro Icarte et al. 2022 end the episode on RM terminal states; ARM-FM never says it.
 - **[decision] Reward source is a flag** `reward_source: rm | env | both`, default `rm`
   everywhere, paper-reproduction configs included (the original RM papers use the RM as the only
@@ -630,18 +630,18 @@ having conflicting clauses.
   between the environment and the language side of the RM. Until 2026-11-11 only a machine with no
   final state was judged this way; a machine with a final kept the flat -0.5.
 - **[decision] A goal is a hard promise (user, 2026-11-11).** In a task with a goal, an episode the
-  environment ends while the goal is still open is charged for it like any other open hard item:
+  environment ends while the goal is still open is penalised for it like any other open hard item:
   -1 for the goal and each hard rule still open, -0.5 for each soft one. `Open the door. Whenever
-  the box falls off the shelf, preferably put it back.` charges -1 at the time limit in the start
+  the box falls off the shelf, preferably put it back.` gives -1 at the time limit in the start
   state (the goal) and -1.5 in the state where the box has fallen (the goal and the soft
   `Response`), instead of the flat -0.5 in both. The final state still ends the episode as before,
-  so the charge is paid only when the environment ends the episode first. The check:
+  so the penalty is given only when the environment ends the episode first. The check:
   `docs/paper/rule-only-rewards/check/todo_list_check.py`.
 - **[decision] The RM text carries the judgment.** The compiler writes `ACCEPTING_STATES` (the
   states where no clause is pending), the two values `HARD_FAILED_REWARD: -1` and
   `SOFT_FAILED_REWARD: -0.5`, and last `PENDING_PROMISES`, one row `uN: hard H, soft S` per state
-  that is neither accepting, final nor the well. It computes them from the product labels after the
-  states are numbered (`_end_judgment` in `reward_layer.py`), never by hand and with no clause
+  that is neither accepting, final nor the well. It computes them from the intersection states after the
+  states are numbered (`_end_judgment` in `rm_refinement.py`), never by hand and with no clause
   names. A soft rule broken for good was paid when it broke and counts as accepted; a hard rule
   broken for good is the well, which rejects, ends the episode on its own, and is in neither list.
   In a machine with a final state every other state has a hard clause open (the goal, or a hard
@@ -660,33 +660,33 @@ having conflicting clauses.
   episode terminated or was truncated (user, 2026-10-27). A machine with a final keeps its rule:
   success needs the final, since it has no accepting state (user, 2026-11-11).
 - **[decision] The trainers do not change.** PPO and DQN keep their time-limit bootstrap and receive
-  the charge as part of the step reward ("keep it but add ours": user, 2026-10-27).
-- **[decision] No loop gains reward.** The charge is paid once, at the end of an episode, outside
-  any edge, so `_has_positive_cycle` and the cycle argument above are untouched and a loop cannot
+  the penalty as part of the step reward ("keep it but add ours": user, 2026-10-27).
+- **[decision] No loop gains reward.** The penalty is given once, at the end of an episode, outside
+  any edge, so `_has_rewarding_loop` and the cycle argument above are untouched and a loop cannot
   farm it.
-- **[decision] An edge into the well also charges what is still open (user, 2026-11-11).** The
-  edge pays the well's -1 plus the end charge of the state it leaves, `hard x HARD_FAILED_REWARD +
-  soft x SOFT_FAILED_REWARD` with that state's `PENDING_PROMISES` counts (`_price_edges` in
-  `reward_layer.py`). The user's words: the arrows into the wells "do get the today's point plus,
+- **[decision] An edge into the well also penalises what is still open (user, 2026-11-11).** The
+  edge pays the well's -1 plus the end penalty of the state it leaves, `hard x HARD_FAILED_REWARD +
+  soft x SOFT_FAILED_REWARD` with that state's `PENDING_PROMISES` counts (`_assign_rewards` in
+  `rm_refinement.py`). The user's words: the arrows into the wells "do get the today's point plus,
   or in this case minus, the same reward penalization that the agent would get by finishing the
   environment time limit on that state." A source state with nothing open keeps -1. The edge paid
   no progress then (since 2026-11-19 it takes back the progress made: "A hard break takes back the
-  progress made"), and the episode ends in the well with no further charge, so the runtime needs
+  progress made"), and the episode ends in the well with no further penalty, so the runtime needs
   no change: the number is in the edge's reward. Breaking a rule is now always strictly worse than
   timing out in the same state. With three hard items open, a break used to cost -1 against -3
   for idling to the time limit; now it costs -4. The check:
   `docs/paper/rule-only-rewards/check/todo_list_check.py`.
 - **[decision, solved] Idling with two hard promises open used to cost more than breaking a hard
-  rule on the last step.** Two open hard promises charge -2 at the time limit, and breaking a hard
+  rule on the last step.** Two open hard promises give -2 at the time limit, and breaking a hard
   rule on that step cost only the well's -1, since the RM then ends the episode and the end is not
-  charged again. The plan review found it and it was first disclosed and kept
-  ([rule-only progress](paper/rule-only-progress/README.md)). The well charge above solves it: the
+  penalised again. The plan review found it and it was first disclosed and kept
+  ([rule-only progress](paper/rule-only-progress/README.md)). The well price above solves it: the
   same break now costs -1 plus the same -2.
 - **[decision] An optional promise cost, off by default (user, picked 2026-11-15, go
   2026-11-16).** With `--promise-cost` (`reward_promise_cost`), every step taken while a hard
-  promise is open pays an extra -0.01 (`PROMISE_COST_REWARD`, `_price_edges`), once however many
-  are open and nothing when none is; the end charge and the well's -1 stay (since the x10 pay
-  change: -0.1 per step and a well charge of -10). `rebuild-rewards
+  promise is open pays an extra -0.01 (`PROMISE_COST_REWARD`, `_assign_rewards`), once however many
+  are open and nothing when none is; the end penalty and the well's -1 stay (since the x10 pay
+  change: -0.1 per step and a well price of -10). `rebuild-rewards
   --promise-cost` turns it on in a saved bundle. The reason is in
   [rm-execution](decisions/arm-fm/rm-execution.md). Since 2026-11-20 (user decision) the step into
   the well pays it once per step of the level's step limit, so a hard break never pays more than
@@ -696,7 +696,7 @@ having conflicting clauses.
 ### FL-AT change
 
 - **[decision] Return `sdict`** from `dfa_intersection_to_rm` (about 3 lines in the fork) so every
-  product state tells which state each clause is in.
+  intersection state tells which state each clause is in.
 
 ## Sources
 
@@ -710,7 +710,7 @@ having conflicting clauses.
 | Gerevini & Long 2005, "Plan Constraints and Preferences in PDDL3" ([PDF](https://lpg.unibs.it/ipc-5/booklet/deterministic00.pdf)) | `docs/RMs/PDDL3-Gerevini-Long-2005.pdf` | The hard/soft split: "Strong constraints and goals must be satisfied by any valid plan, while soft constraints and goals express desired constraints and goals" | [paper] |
 | De Giacomo et al. 2019, "Foundations for Restraining Bolts", ICAPS ([link](https://ojs.aaai.org/index.php/ICAPS/article/view/3549)) | `docs/RMs/Restraining-Bolts-DeGiacomo-2019.pdf` | Soft-only formula rewards; a failure state is one from which no formula can be satisfied (our "hopeless" pass) | [paper] |
 | Castanyer et al. 2025/26, ARM-FM ([arXiv](https://arxiv.org/abs/2510.14176); authors' code [roger-creus/llms-rm-rl](https://github.com/roger-creus/llms-rm-rl)) | `docs/ARM-FM/ARM-FM.pdf` | The baseline: the LLM picks the reward numbers; the prompt only says "Densify the reward signal" (p.26); self-loops pay 0; negative "went backwards" edges; "no positive cycles" (Prop. 1) is checked only by the LLM critic, and the paper's own Meta-World RM has a +0.2 cycle. Motivates computing rewards and checking cycles in code | [paper] |
-| Alshiekh et al. 2018, "Safe RL via Shielding", AAAI ([arXiv](https://arxiv.org/abs/1708.08611)) | none | Hard safety rules enforced by removing unsafe actions; the RL analogue of our hard pruning | [paper] |
+| Alshiekh et al. 2018, "Safe RL via Shielding", AAAI ([arXiv](https://arxiv.org/abs/1708.08611)) | none | Hard safety rules enforced by removing unsafe actions; the RL analogue of our outcome marking | [paper] |
 | Hasanbeig et al., "Logically-Constrained RL" ([arXiv](https://arxiv.org/abs/1801.08099)) | none | Rejecting sink components in the product automaton | [paper] |
 | Brafman, De Giacomo & Patrizi 2018, LTLf/LDLf non-Markovian rewards, AAAI | none | Pays a formula's reward on every step its DFA is accepting: the same repeating rule as FL-AT | [paper] |
 | Prob-IRM, 2024 ([arXiv](https://arxiv.org/abs/2408.14871)) | none | Distance-based potential over RM states, with -infinity on rejecting states (we use a finite penalty instead) | [paper] |
@@ -729,7 +729,7 @@ Detailed research notes with quotes live in the project's private agent memory
 
 **How the pieces combine:** a PDDL3-style hard/soft split (Gerevini & Long 2005) over a
 Camacho et al. (2019) product Reward Machine, with per-clause monitors (De Giacomo et al. 2020)
-deciding hard pruning and soft costs, and potential-based progress shaping (Ng et al. 1999). No
+deciding outcome marking and soft costs, and potential-based progress shaping (Ng et al. 1999). No
 single paper describes this exact scheme; the combination is ours.
 
 ## Still open
@@ -743,5 +743,5 @@ single paper describes this exact scheme; the combination is ours.
   T2.1 live test (27 clause sets, all eight templates, hard and soft).
 - ~~Test that our runtime's guard parser accepts FL-AT's guard strings (`!door_open&has_key`, `true`).~~
   Done: the T3.5 live test ran a compiled bundle's FL-AT guards through the runtime for one episode.
-- Product size: the product grows as the product of the clause DFA sizes; reductions exist
+- Intersection size: the intersection grows as the product of the clause DFA sizes; reductions exist
   (De Giacomo et al. 2020 transducer merge) if it becomes a problem.

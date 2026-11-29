@@ -423,8 +423,8 @@ def serialize_paper_reward_machine(machine: PaperRewardMachine) -> str:
 def machine_too_large(text: str) -> bool:
     """Whether a machine's text is above ``Configuration.MACHINE_PROMPT_MAX_CHARS``.
 
-    The tables grow with the product of the clause automata, so a prompt cannot carry them whole:
-    it reads ``machine_view``, a state list in place of the tables.
+    The tables grow with the intersection of the clause automata, so a prompt cannot carry them
+    whole: it reads ``machine_view``, a state list in place of the tables.
     """
     return len(text) > Configuration.MACHINE_PROMPT_MAX_CHARS
 
@@ -440,7 +440,7 @@ def machine_view_note(text: str) -> str:
 def machine_view(text: str, states: Sequence[str] | None = None) -> str:
     """Return the machine text a prompt carries: whole, or a state list when it is too large.
 
-    The view keeps the header lines (initial, final and rejecting states, the end charges), each
+    The view keeps the header lines (initial, final and rejecting states, the end penalties), each
     cut to its first names and their total, replaces each table by its row count, and lists the
     states one per line (``_state_lines``): ``states``, or the first ``_VIEW_STATES`` of the
     machine.

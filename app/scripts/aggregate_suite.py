@@ -274,7 +274,7 @@ def time_out(run: Run) -> str | None:
 def time_out_line(rows: list[dict]) -> str:
     """The sentence a results table prints on how its runs pay a time-out.
 
-    The default sentence when no run with a machine is charged; otherwise each way the runs pay,
+    The default sentence when no run with a machine is penalised; otherwise each way the runs pay,
     after the arms (with any ablation variant) whose runs paid it.
     """
     arms_by_way: dict[str, set[str]] = defaultdict(set)

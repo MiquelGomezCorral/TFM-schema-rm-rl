@@ -64,7 +64,7 @@ class Card:
     also_ok: tuple[tuple[Clause, ...], ...] = ()
     env_reward_matches: bool = False
     train: bool = False
-    # Indices into ``expect`` of clauses the world already guarantees (optional extras in scoring).
+    # Indices into ``expect`` of clauses the environment already guarantees (optional in scoring).
     forced: tuple[int, ...] = ()
     solve: tuple[Mapping[str, Any], ...] = ()
     wrong: tuple[Mapping[str, Any], ...] = ()

@@ -41,7 +41,7 @@ An existing file is never replaced unless you add `--overwrite`.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `--attempts N` | 3 | How many RMs the generator may propose per task, from 1 to 10 |
+| `--attempts N` | 3 | How many RMs the generator may generate per task, from 1 to 10 |
 | `--no-critic` | critic on | Accepts the first RM without review |
 | `--reasoning` | `max` | Thinking level of both models: `none`, `low`, `medium`, `high` or `max` |
 | `--model` | from `.env` | The model of the generator |

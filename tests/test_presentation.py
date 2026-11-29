@@ -4,9 +4,9 @@ import unittest
 
 from pylogics.syntax.ltl import Atomic
 
-from src.compiler import materialize_proposal
+from src.compiler import map_to_ltlf
 from src.config import PriorityLevel
-from src.engines.structured import SUPPORTED_TEMPLATES, ProposalSelection
+from src.engines.structured import SUPPORTED_TEMPLATES, GeneratorClause
 from src.utils import Example, ltlf_of, pretty_ltlf, result_block
 
 # The eight IBM templates: the raw string IBM writes and the same string with spaces for reading.
@@ -29,16 +29,16 @@ class PresentationTest(unittest.TestCase):
 
     def test_ltlf_of_equals_the_pipeline_formula(self):
         template_class, _ = SUPPORTED_TEMPLATES["Precedence"]
-        selection = ProposalSelection(
+        generator_clause = GeneratorClause(
             normalized_clause="Precedence(has_key, door_open)",
             pattern="Precedence",
             propositions=("has_key", "door_open"),
             priority=PriorityLevel.HARD,
             template=template_class(Atomic("has_key"), Atomic("door_open")),
         )
-        proposal = materialize_proposal("open the door after the key", [selection])
+        task_clauses = map_to_ltlf("open the door after the key", [generator_clause])
         self.assertEqual(
-            ltlf_of("Precedence", ["has_key", "door_open"]), proposal.clauses[0].ltlf_formula
+            ltlf_of("Precedence", ["has_key", "door_open"]), task_clauses.clauses[0].ltlf_formula
         )
 
     def test_result_block_notes_an_empty_reward_function(self):

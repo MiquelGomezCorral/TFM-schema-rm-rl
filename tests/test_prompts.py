@@ -19,9 +19,9 @@ class PromptTests(unittest.TestCase):
 
     def test_prompts_load_render_and_validate(self) -> None:
         environment = "# Demo\n\n## Propositions\n- `done`: The task is done."
-        creator = render_prompt(
+        generator = render_prompt(
             "compiler",
-            "creator",
+            "generator",
             environment_markdown=environment,
             task="Eventually finish.",
             history='[{"proposal":"old","feedback":"try again"}]',
@@ -44,22 +44,22 @@ class PromptTests(unittest.TestCase):
             reward_machine="rm",
         )
 
-        self.assertTrue(read_prompt("compiler", "creator"))
+        self.assertTrue(read_prompt("compiler", "generator"))
         self.assertTrue(read_prompt("compiler", "critic"))
-        self.assertIn("Eventually finish.", creator)
-        self.assertIn("try again", creator)
+        self.assertIn("Eventually finish.", generator)
+        self.assertIn("try again", generator)
         self.assertIn('{"clauses": []}', critic)
         self.assertIn('{"s": "0"}', critic)
         self.assertIn("- Rule-only task", critic)
         self.assertIn("None.", no_warnings)
-        self.assertNotIn("${", creator + critic)
-        for agent in ("creator", "critic"):
+        self.assertNotIn("${", generator + critic)
+        for agent in ("generator", "critic"):
             system = read_prompt("compiler", agent)
             self.assertNotIn("${", system)
             self.assertIn("`NotCoExistence(a, b)`", system)
 
         with self.assertRaises(ValueError):
-            render_prompt("compiler", "creator", environment_markdown="", task="task")
+            render_prompt("compiler", "generator", environment_markdown="", task="task")
         with self.assertRaises(ValueError):
             render_prompt(
                 "compiler",

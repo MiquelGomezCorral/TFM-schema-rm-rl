@@ -14,7 +14,7 @@ from pathlib import Path
 from flat_tool import compile_dfa
 
 from src.compiler import serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.utils import ltlf_of
 
 FIGURES = Path(__file__).resolve().parent / "figures"

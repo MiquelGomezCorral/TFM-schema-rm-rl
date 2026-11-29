@@ -14,8 +14,8 @@ The figure is Figure 3.1 of the thesis, and Chapter 3 explains every step.
    propositions that fill it, and a hard or soft priority. Each template has a fixed LTLf
    formula, so a clause becomes a formula with no further guessing.
 2. **Formulas to automata.** MONA builds one automaton (DFA) for each formula.
-3. **One automaton.** FL-AT joins the automata into one, the product.
-4. **The post-process.** FARM sets the final states, simplifies the automaton and assigns the
+3. **One automaton.** FL-AT joins the automata into one, their intersection.
+4. **RM refinement.** FARM sets the final states, simplifies the automaton and assigns the
    rewards. The result is the RM.
 5. **The critic.** A second language model checks the RM against the task. If it rejects it,
    its comments go back to the generator, which tries again.
@@ -28,11 +28,11 @@ transition or a reward. Steps 2 to 4 are the compiler: the same clauses always g
 | Tool | What FARM uses from it | What FARM leaves out |
 | --- | --- | --- |
 | [IBM nl2ltl](https://github.com/IBM/nl2ltl) | The eight templates and the formula of each: `Existence`, `ExistenceTwo`, `Absence`, `RespondedExistence`, `Response`, `Precedence`, `ChainResponse`, `NotCoExistence` | Its own prompt and language-model engines. FARM has its own ([engines](../app/src/engines/README.md)) |
-| [FL-AT](https://github.com/Jamidd/Flat) | The translation of each formula for MONA, the call to MONA, and the product of the automata | Its other input languages, its rewards and its accepting states |
+| [FL-AT](https://github.com/Jamidd/Flat) | The translation of each formula for MONA, the call to MONA, and the intersection of the automata | Its other input languages, its rewards and its accepting states |
 | [MONA](https://www.brics.dk/mona/) | The automaton of each formula | Everything else |
-| This repository | Reading the environment description, the generator and the critic, the post-process (final states, simplification, rewards) and the RM file | It never invents the shape of an automaton. MONA and FL-AT build it |
+| This repository | Reading the environment description, the generator and the critic, RM refinement (final states, simplification, rewards) and the RM file | It never invents the shape of an automaton. MONA and FL-AT build it |
 
-Hard and soft never change a formula. They only change what the post-process does with the
+Hard and soft never change a formula. They only change what RM refinement does with the
 clause: a hard clause decides when the task is finished or failed, and a soft clause only
 changes the rewards.
 

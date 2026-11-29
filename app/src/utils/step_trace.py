@@ -177,7 +177,7 @@ class _StepTraceWriter:
         }
         steps.setdefault(PipelineStep.REWARD_MACHINE.value, str(result.text))
         return {
-            "task": str(result.proposal.task),
+            "task": str(result.task_clauses.task),
             "attempt": attempt,
             "reward_machine": Path(output_path).name,
             "steps": steps,
@@ -221,7 +221,7 @@ class _StepTraceWriter:
         """Render one task heading followed by its sub-steps."""
         attempt = self._accepted_attempt(task_index)
         lines = [
-            f"## Task {task_index + 1} — `{html.escape(str(result.proposal.task))}`",
+            f"## Task {task_index + 1} — `{html.escape(str(result.task_clauses.task))}`",
             "",
             f"Accepted on attempt {attempt}; output `{Path(output_path).name}`.",
             "",

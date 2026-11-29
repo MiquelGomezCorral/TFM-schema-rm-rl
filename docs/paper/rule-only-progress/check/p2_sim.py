@@ -27,25 +27,25 @@ from pylogics.syntax.ltl import Atomic
 
 from src.arm_fm.runtime import RewardMachineRuntime
 from src.compiler import (
-    compile_dfas,
     evaluate_boolean_guard,
-    materialize_proposal,
+    map_to_ltlf,
     parse_boolean_guard,
     parse_paper_reward_machine,
-    reward_layer,
+    rm_refinement,
     serialize_reward_machine,
+    translate_formulas,
 )
-from src.compiler.reward_layer import ClauseState, build_reward_machine
+from src.compiler.rm_refinement import ProgressMark, build_reward_machine
 from src.config import Configuration, PriorityLevel
-from src.engines.structured import SUPPORTED_TEMPLATES, ProposalSelection
+from src.engines.structured import SUPPORTED_TEMPLATES, GeneratorClause
 from src.utils import dfa_text, render_elements_html, reward_machine_to_elements
 
 HERE = Path(__file__).resolve().parent
 GRAPHS = HERE.parent / "graphs"
 CONFIG = Configuration()
 TOLERANCE = 1e-9
-_WELL = reward_layer._WELL
-_TODAY_PRICE = reward_layer._price_edges
+_WELL = rm_refinement._WELL
+_TODAY_PRICE = rm_refinement._assign_rewards
 
 # The eight templates, one clause each. Triggers that the environment causes (a box falls, an alarm rings, the
 # power goes out) carry the rules that wait for an answer; the agent only recovers.
@@ -138,9 +138,9 @@ WHY = {
 # ======================================================================================
 
 
-def selection(pattern: str, propositions: list[str], priority: str) -> ProposalSelection:
+def selection(pattern: str, propositions: list[str], priority: str) -> GeneratorClause:
     template_class, _ = SUPPORTED_TEMPLATES[pattern]
-    return ProposalSelection(
+    return GeneratorClause(
         normalized_clause=f"{pattern}({', '.join(propositions)})",
         pattern=pattern,
         propositions=tuple(propositions),
@@ -160,7 +160,7 @@ def build_captured(dfas, soft, recurrent: bool):
     layer's own product: wrap its two private stages and read what they receive.
     """
     captured = {}
-    clause_product, structure = reward_layer._clause_product, reward_layer._structure
+    clause_product, structure = rm_refinement._intersect_clauses, rm_refinement._structure
 
     def wrapped_product(*args, **kwargs):
         captured["product"] = clause_product(*args, **kwargs)
@@ -170,13 +170,13 @@ def build_captured(dfas, soft, recurrent: bool):
         captured["initial"], captured["priced"] = args[0], args[1]
         return structure(*args, **kwargs)
 
-    reward_layer._clause_product, reward_layer._structure = wrapped_product, wrapped_structure
+    rm_refinement._intersect_clauses, rm_refinement._structure = wrapped_product, wrapped_structure
     try:
         result = build_reward_machine(
             copy.deepcopy(list(dfas)), soft, recurrent_soft_penalty=recurrent
         )
     finally:
-        reward_layer._clause_product, reward_layer._structure = clause_product, structure
+        rm_refinement._intersect_clauses, rm_refinement._structure = clause_product, structure
     return result, captured
 
 
@@ -205,7 +205,7 @@ def product_step(captured, state, true_names):
 
 def remaining_steps(edges, targets, nodes) -> dict[str, int]:
     """Longest steps from each node to a target, cycles collapsed; 0 if none is reachable."""
-    dag = nx.condensation(reward_layer._graph(nodes, edges))
+    dag = nx.condensation(rm_refinement._graph(nodes, edges))
     steps, reaches = {}, {}
     for component in reversed(list(nx.topological_sort(dag))):
         if not targets.isdisjoint(dag.nodes[component]["members"]):
@@ -224,7 +224,7 @@ def p2_price_edges(edges, product, finals, soft_clauses):
         return priced, paying
     real = [edge for edge in edges if edge.destination != _WELL]
     nodes = {edge.source for edge in edges} | {edge.destination for edge in real}
-    targets = {state for state in nodes if ClauseState.PENDING not in product.labels[state]}
+    targets = {state for state in nodes if ProgressMark.PENDING not in product.marks[state]}
     remaining = remaining_steps(
         [edge for edge in real if edge.source not in targets], targets, nodes
     )
@@ -246,11 +246,11 @@ def p2_price_edges(edges, product, finals, soft_clauses):
 
 @contextmanager
 def p2_patch():
-    reward_layer._price_edges = p2_price_edges
+    rm_refinement._assign_rewards = p2_price_edges
     try:
         yield
     finally:
-        reward_layer._price_edges = _TODAY_PRICE
+        rm_refinement._assign_rewards = _TODAY_PRICE
 
 
 def build(dfas, soft, recurrent: bool, p2: bool):
@@ -261,8 +261,8 @@ def build(dfas, soft, recurrent: bool, p2: bool):
 
 def compile_pair(pattern: str, props: list[str], priority: str):
     """The clause alone, compiled today and with P2, for each recurrent-soft setting that matters."""
-    proposal = materialize_proposal(f"{pattern} {priority}", [selection(pattern, props, priority)])
-    dfas = compile_dfas(proposal, CONFIG)
+    proposal = map_to_ltlf(f"{pattern} {priority}", [selection(pattern, props, priority)])
+    dfas = translate_formulas(proposal, CONFIG)
     soft = [clause.priority is PriorityLevel.SOFT for clause in proposal.clauses]
     today_off, today_on = build(dfas, soft, False, False), build(dfas, soft, True, False)
     modes = (
@@ -298,7 +298,7 @@ def run_trace(rm_text, captured, props, trace) -> dict:
             ended = "well"
             break
     if state != _WELL:
-        ended = captured["product"].labels[state][0].value
+        ended = captured["product"].marks[state][0].value
     return {"rewards": rewards, "total": round(sum(rewards), 9) + 0.0, "ended": ended}
 
 

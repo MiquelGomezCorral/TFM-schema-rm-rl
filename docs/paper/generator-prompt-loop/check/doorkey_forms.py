@@ -21,7 +21,7 @@ from src.arm_fm.environments import gym_step_limit
 from src.arm_fm.runtime import RewardMachineRuntime
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
 from src.compiler.ltlf import to_flat_syntax
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.engines.structured import SUPPORTED_TEMPLATES
 
 ROOT = Path(__file__).resolve().parents[4]

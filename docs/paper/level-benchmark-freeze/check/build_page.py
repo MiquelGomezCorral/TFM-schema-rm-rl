@@ -27,7 +27,7 @@ from flat_tool import compile_dfa
 from scripts.render_rm import render_file
 from src.arm_fm.environments import gym_step_limit
 from src.compiler import serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.utils import ltlf_of
 
 ENTRY = Path(__file__).resolve().parent.parent

@@ -138,7 +138,7 @@ def _check_run(
         "steps": stop,
         "end_state": state,
         "end": FINAL if state in finals else WELL if state in well else OPEN,
-        "owed": machine.judgment.end_charge(state) if machine.judgment else 0.0,
+        "owed": machine.judgment.end_penalty(state) if machine.judgment else 0.0,
     }
     rewards = replay.rewards[:stop]
     problems = _problems(entry["kind"], bool(finals), ending, rewards)

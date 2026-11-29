@@ -30,22 +30,22 @@ from scripts.render_rm import render_file
 from src.arm_fm.runtime import RewardMachineEnvironment, RewardMachineRuntime
 from src.compiler import (
     PaperRewardMachine,
-    compile_dfas,
     evaluate_boolean_guard,
-    materialize_proposal,
+    map_to_ltlf,
     parse_boolean_guard,
     parse_paper_reward_machine,
-    reward_layer,
+    rm_refinement,
     serialize_reward_machine,
+    translate_formulas,
 )
-from src.compiler.reward_layer import (
-    ClauseState,
+from src.compiler.rm_refinement import (
+    ProgressMark,
     RewardSwitches,
-    _clause_labels,
+    _progress_marks,
     build_reward_machine,
 )
 from src.config import Configuration, PriorityLevel
-from src.engines.structured import SUPPORTED_TEMPLATES, ProposalSelection
+from src.engines.structured import SUPPORTED_TEMPLATES, GeneratorClause
 from src.utils import dfa_text
 
 HERE = Path(__file__).resolve().parent
@@ -99,7 +99,7 @@ class Machine:
     text: str
     paper: PaperRewardMachine
     names: tuple[str, ...]  # every proposition of the proposal
-    product: reward_layer._Product
+    product: rm_refinement._Intersection
     initial: str  # the product state the walk starts from
     priced: list  # (edge, reward) pairs the layer priced
     clause: int  # index of the template's clause
@@ -124,9 +124,9 @@ class Report:
     asserted: int = 0
 
 
-def selection(pattern: str, propositions: tuple[str, ...], priority: str) -> ProposalSelection:
+def selection(pattern: str, propositions: tuple[str, ...], priority: str) -> GeneratorClause:
     template_class, _ = SUPPORTED_TEMPLATES[pattern]
-    return ProposalSelection(
+    return GeneratorClause(
         normalized_clause=f"{pattern}({', '.join(propositions)})",
         pattern=pattern,
         propositions=propositions,
@@ -144,7 +144,7 @@ def build_captured(dfas: list[dict], soft: list[bool], recurrent: bool, judged: 
     the layer's own product: wrap its two private stages and read what they receive and return.
     """
     captured = {}
-    clause_product, structure = reward_layer._clause_product, reward_layer._structure
+    clause_product, structure = rm_refinement._intersect_clauses, rm_refinement._structure
 
     def wrapped_product(*args, **kwargs):
         captured["product"] = clause_product(*args, **kwargs)
@@ -154,12 +154,12 @@ def build_captured(dfas: list[dict], soft: list[bool], recurrent: bool, judged: 
         captured["initial"], captured["priced"] = args[0], args[1]
         return structure(*args, **kwargs)
 
-    reward_layer._clause_product, reward_layer._structure = wrapped_product, wrapped_structure
+    rm_refinement._intersect_clauses, rm_refinement._structure = wrapped_product, wrapped_structure
     try:
         switches = RewardSwitches(recurrent_soft_penalty=recurrent, reward_end_judgment=judged)
         result = build_reward_machine(copy.deepcopy(dfas), soft, switches)
     finally:
-        reward_layer._clause_product, reward_layer._structure = clause_product, structure
+        rm_refinement._intersect_clauses, rm_refinement._structure = clause_product, structure
     return result, captured
 
 
@@ -181,19 +181,19 @@ def compile_machines(
     machines, info = {}, {}
     for priority in ("hard", "soft"):
         companion = [selection(*GOAL, "hard")] if with_goal else []
-        proposal = materialize_proposal(
+        proposal = map_to_ltlf(
             f"{pattern} {priority}", [*companion, selection(pattern, propositions, priority)]
         )
         if formula:
             last = replace(proposal.clauses[-1], ltlf_formula=formula)
             proposal = replace(proposal, clauses=(*proposal.clauses[:-1], last))
-        dfas = compile_dfas(proposal, CONFIG)
+        dfas = translate_formulas(proposal, CONFIG)
         soft = [clause.priority is PriorityLevel.SOFT for clause in proposal.clauses]
         names = tuple(dict.fromkeys(n for clause in proposal.clauses for n in clause.propositions))
         info = {
             "ltlf": proposal.clauses[-1].ltlf_formula,
             "dfa": dfa_text(dfas[-1]),
-            "labels": {s: label.value for s, label in sorted(_clause_labels(dfas[-1]).items())},
+            "labels": {s: label.value for s, label in sorted(_progress_marks(dfas[-1]).items())},
         }
         for recurrent in (False, True):
             result, captured = build_captured(dfas, soft, recurrent, judged)
@@ -244,7 +244,7 @@ def valuation_of(machine: Machine, letters: dict[str, str], token: str) -> dict[
 def walk(machine: Machine, letters: dict[str, str], trace: str) -> list[Step]:
     """Walk `trace` through the machine; an episode stops at its final or its well."""
     runtime = RewardMachineRuntime(machine.paper)
-    labels = machine.product.labels
+    labels = machine.product.marks
     alphabet = sorted(machine.product.alphabet)
     state = machine.initial
     steps = []
@@ -261,8 +261,8 @@ def walk(machine: Machine, letters: dict[str, str], trace: str) -> list[Step]:
             raise ValueError(f"Runtime and product disagree on {trace!r} at {token!r}")
         # a destination outside the labels is the well
         after = labels[destination][machine.clause] if destination in labels else None
-        charged = labels[state][machine.clause] is not ClauseState.VIOLATED and (
-            after is ClauseState.VIOLATED
+        charged = labels[state][machine.clause] is not ProgressMark.VIOLATED and (
+            after is ProgressMark.VIOLATED
         )
         ended = (
             "final"

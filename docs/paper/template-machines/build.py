@@ -22,11 +22,11 @@ from draw_machines import arrow_colour, reward_text
 from flat_tool import compile_dfa
 
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
-from src.compiler.reward_layer import (
-    ClauseState,
+from src.compiler.rm_refinement import (
+    ProgressMark,
     RewardSwitches,
     build_reward_machine,
-    clause_labels,
+    progress_marks,
 )
 from src.config import Configuration
 from src.utils import ltlf_of, pretty_ltlf
@@ -152,7 +152,7 @@ def problems(entry, dfa, layer, paper, soft):
     """What looks wrong with one compiled machine; empty when it is the machine the pipeline should write."""
     found = []
     well = bool(paper.rejecting_states)
-    breakable = ClauseState.VIOLATED in clause_labels(dfa).values()
+    breakable = ProgressMark.VIOLATED in progress_marks(dfa).values()
     odd = {t.reward for t in paper.transitions} - ALLOWED_REWARDS
     if odd:
         found.append(f"rewards the config does not give: {sorted(odd)}")

@@ -421,8 +421,8 @@ def replay_in_bundle(bundle: ArtifactBundle, record: TraceRecord) -> Replay:
     """Play ``record``'s actions through the bundle's own labeling and Reward Machine.
 
     The RM never ends the episode (``terminate_on_rm=False``), so every trace plays to its last
-    action. The wrapper charges the machine's end judgment where the env ends the episode; a
-    trace that stops before that gets the same charge once at its last step, so the rewards do
+    action. The wrapper applies the machine's end judgment where the env ends the episode; a
+    trace that stops before that gets the same penalty once at its last step, so the rewards do
     not depend on where the trace stops. A labeling that crashes ends the replay with ``error``.
     """
     machine = bundle.reward_machine
@@ -446,7 +446,7 @@ def replay_in_bundle(bundle: ArtifactBundle, record: TraceRecord) -> Replay:
             if env_ended:
                 break
         if machine.judgment is not None and replay.rewards and not env_ended:
-            replay.rewards[-1] += machine.judgment.end_charge(replay.rm_states[-1])
+            replay.rewards[-1] += machine.judgment.end_penalty(replay.rm_states[-1])
     except Exception as error:  # generated labeling code can fail in any way; that is a result
         replay.error = f"{type(error).__name__}: {error}"
     finally:
@@ -546,7 +546,7 @@ def priced_by_payout(end: object, paid: float, solve_end: object, solve_paid: fl
 
     FARM prices a soft rule broken at the end, such as ``Existence``'s, or on the finishing edge by
     a smaller payout, not a negative step. The break must end like the solving run of its layout
-    and pay less than it, plain: a slower plan pays less discounted pay with nothing charged. The
+    and pay less than it, plain: a slower plan pays less discounted pay with no penalty. The
     end must match, so a soft rule compiled as hard (the plan reaches the goal, the machine does
     not) still fails.
     """
