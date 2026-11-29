@@ -178,10 +178,10 @@ RULES: dict[str, Callable[[Sequence[bool], Sequence[bool]], Verdict]] = {
 
 
 def _break_count(template: str, a: Sequence[bool], b: Sequence[bool]) -> int:
-    """How many soft-break charges the compiled machine pays for the rule on the trace.
+    """How many soft-break penalties the compiled machine gives for the rule on the trace.
 
     A broken soft rule still applies: the machine re-arms it (``_rearm_violated`` in
-    ``src/compiler/reward_layer.py``) and reads the step after a break as the first step of a
+    ``src/compiler/rm_refinement.py``) and reads the step after a break as the first step of a
     new trace, so the rule starts again there. Every step that breaks it again is one more break,
     also straight after a break. So an Absence counts each step its event is true, a Precedence
     each step with b before any a, a ChainResponse each trigger left unanswered (a trigger on a
@@ -207,7 +207,7 @@ class ClauseVerdict:
     """One clause's verdict on one trace; ``step`` is the 1-based step of a break.
 
     ``activated`` is whether the clause's trigger happened (None: the template has none);
-    ``breaks`` how many times it broke, counted as the machine charges a soft break
+    ``breaks`` how many times it broke, counted as the machine penalises a soft break
     (``_break_count``).
     """
 

@@ -1,4 +1,4 @@
-"""External proposal engines."""
+"""External LLM engines of the compiler's roles."""
 
 from .errors import (
     CONTEXT_EXCEEDED,
@@ -18,5 +18,5 @@ from .structured import (
     STATE_IN_PROGRESS,
     STATE_REJECTING,
     CriticResult,
-    ProposalSelection,
+    GeneratorClause,
 )

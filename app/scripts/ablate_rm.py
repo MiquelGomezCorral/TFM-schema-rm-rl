@@ -12,17 +12,17 @@ from src.arm_fm import ArtifactBundle, BundleValidationError, load_bundle
 from src.arm_fm.generation import pair_state_descriptions
 from src.benchmark.traces import NO_PART
 from src.compiler import (
-    ClauseProposal,
     CompilationResult,
+    FormulaClause,
     PaperRewardMachine,
-    Proposal,
     RewardSwitches,
+    TaskClauses,
     build_compilation_result,
-    compile_dfas,
     compiler_machine_to_paper,
     machine_too_large,
     machine_view_note,
     serialize_paper_reward_machine,
+    translate_formulas,
 )
 from src.config import Configuration, PriorityLevel
 from src.models import EnvironmentDescription
@@ -63,7 +63,7 @@ def ablate_rm(CONFIG: Configuration, off: str, destination: Path) -> bool:
     """Write ``destination``: ``CONFIG.bundle`` with one reward part switched off.
 
     The machine is rebuilt from the compiled clauses the source stores, through the compiler
-    path (clause, LTLf, MONA, reward layer), with no model call, starting from the reward
+    path (clause, LTLf, MONA, RM refinement), with no model call, starting from the reward
     switches the source records. A rebuild with nothing switched off must give the source's
     text, or nothing is written. Labeling, state descriptions and embeddings are copied while
     the states and their transitions are unchanged. Switching the recurrent soft penalty off
@@ -84,7 +84,7 @@ def ablate_rm(CONFIG: Configuration, off: str, destination: Path) -> bool:
     try:
         summary = _ablate(CONFIG, off, destination)
     # RuntimeError: the engine, the state tagging or the embedding server failed. ValueError: the
-    # reward layer refused the build (for example a promise cost without a step limit).
+    # RM refinement refused the build (for example a promise cost without a step limit).
     except (AblationError, RuntimeError, ValueError) as error:
         print_warning(f"ablate-rm: {error}")
         return False
@@ -125,13 +125,13 @@ def _load_source(CONFIG: Configuration, off: str, destination: Path) -> Artifact
 
 def _ablate(CONFIG: Configuration, off: str, destination: Path) -> str:
     source = _load_source(CONFIG, off, destination)
-    environment, proposal = _stored_task(CONFIG, source)
-    dfas = compile_dfas(proposal, CONFIG)
+    environment, task_clauses = _stored_task(CONFIG, source)
+    dfas = translate_formulas(task_clauses, CONFIG)
     source_text = (CONFIG.bundle / "reward_machine.txt").read_text(encoding="utf-8")
 
     # The control: the source's own switches, nothing off, must give the source's text.
     recorded = _recorded_switches(source)
-    result, machine = _build(environment, proposal, dfas, recorded)
+    result, machine = _build(environment, task_clauses, dfas, recorded)
     if serialize_paper_reward_machine(machine) != source_text:
         raise AblationError(
             f"rebuilding {CONFIG.bundle} with the settings it records gives another machine; "
@@ -145,7 +145,7 @@ def _ablate(CONFIG: Configuration, off: str, destination: Path) -> str:
     switches = recorded
     if off in OFF_PARTS:
         switches = replace(recorded, **{OFF_PARTS[off]: False})
-        result, machine = _build(environment, proposal, dfas, switches)
+        result, machine = _build(environment, task_clauses, dfas, switches)
     no_op = serialize_paper_reward_machine(machine) == source_text
 
     bundle = _ablated_bundle(source, machine, result.text)
@@ -178,7 +178,7 @@ def _ablate(CONFIG: Configuration, off: str, destination: Path) -> str:
 
 def _stored_task(
     CONFIG: Configuration, source: ArtifactBundle
-) -> tuple[EnvironmentDescription, Proposal]:
+) -> tuple[EnvironmentDescription, TaskClauses]:
     """The environment and the compiled clauses the source stores."""
     markdown = source.manifest.inputs.get("environment_markdown", "")
     if not markdown:
@@ -191,7 +191,7 @@ def _stored_task(
         f"{pattern}({', '.join(propositions)})" for pattern, propositions, _ in stored
     ]
     clauses = tuple(
-        ClauseProposal(
+        FormulaClause(
             text,
             pattern,
             tuple(propositions),
@@ -200,7 +200,7 @@ def _stored_task(
         )
         for text, (pattern, propositions, priority) in zip(texts, stored, strict=True)
     )
-    return environment, Proposal(task=source.manifest.task.strip(), clauses=clauses)
+    return environment, TaskClauses(task=source.manifest.task.strip(), clauses=clauses)
 
 
 def _recorded_switches(source: ArtifactBundle) -> RewardSwitches:
@@ -227,12 +227,12 @@ def _recorded_switches(source: ArtifactBundle) -> RewardSwitches:
 
 def _build(
     environment: EnvironmentDescription,
-    proposal: Proposal,
+    task_clauses: TaskClauses,
     dfas: Sequence[dict],
     switches: RewardSwitches,
 ) -> tuple[CompilationResult, PaperRewardMachine]:
     """The compiler's result and its machine in the bundle's paper format, with the DFAs reused."""
-    result = build_compilation_result(environment, proposal, dfas, switches)
+    result = build_compilation_result(environment, task_clauses, dfas, switches)
     return result, compiler_machine_to_paper(result.reward_machine, environment.proposition_ids)
 
 

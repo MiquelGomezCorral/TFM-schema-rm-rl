@@ -30,7 +30,7 @@ from src.benchmark.cards import load_cards
 from src.benchmark.declare_judge import ltlf_of
 from src.compiler import RewardSwitches
 from src.compiler.ltlf import to_flat_syntax
-from src.compiler.pipeline import ClauseProposal, Proposal, build_compilation_result
+from src.compiler.pipeline import FormulaClause, TaskClauses, build_compilation_result
 from src.config import Configuration, PriorityLevel
 from src.engines.structured import SUPPORTED_TEMPLATES
 from src.models import EnvironmentDescription
@@ -106,14 +106,14 @@ def labeling_source(propositions: set[str]) -> str:
     )
 
 
-def proposal_of(task: str, expect: tuple) -> Proposal:
-    """The task's clauses as the compiler's proposal; LTLf comes from the DECLARE template."""
+def task_clauses_of(task: str, expect: tuple) -> TaskClauses:
+    """The task's clauses as the compiler's clauses; LTLf comes from the DECLARE template."""
     clauses = []
     for pattern, propositions, priority in expect:
         template, _arity = SUPPORTED_TEMPLATES[pattern]
         readable = ltlf_of((pattern, propositions, priority))["readable"]
         clauses.append(
-            ClauseProposal(
+            FormulaClause(
                 normalized_clause=f"{pattern}({', '.join(propositions)}), {priority}: {readable}",
                 pattern=pattern,
                 propositions=tuple(propositions),
@@ -121,19 +121,19 @@ def proposal_of(task: str, expect: tuple) -> Proposal:
                 ltlf_formula=to_flat_syntax(template(*(Atomic(p) for p in propositions)).to_ltlf()),
             )
         )
-    return Proposal(task=task, clauses=tuple(clauses))
+    return TaskClauses(task=task, clauses=tuple(clauses))
 
 
 def build_card(card, destination: Path, *, overwrite: bool) -> Path:
     """Compile one card, add its labeling and descriptions, and save the bundle."""
     environment = EnvironmentDescription.from_file(card.env["description"], code=True)
-    proposal = proposal_of(card.task, card.expect)
-    dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in proposal.clauses)
+    task_clauses = task_clauses_of(card.task, card.expect)
+    dfas = tuple(compile_dfa(clause.ltlf_formula) for clause in task_clauses.clauses)
     # The default pricing, over the step limit of the card's level.
     switches = RewardSwitches(
         step_limit=gym_step_limit(card.env["gym_id"], **card.env.get("env_kwargs", {}))
     )
-    result = build_compilation_result(environment, proposal, dfas, switches)
+    result = build_compilation_result(environment, task_clauses, dfas, switches)
     used = {name for _, propositions, _ in card.expect for name in propositions}
     bundle = build_compiler_bundle(
         result,

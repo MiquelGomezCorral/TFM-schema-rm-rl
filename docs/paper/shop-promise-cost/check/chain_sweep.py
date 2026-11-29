@@ -28,7 +28,7 @@ from src.arm_fm.runtime import RewardMachineRuntime
 from src.benchmark.cards import load_cards
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
 from src.compiler.ltlf import to_flat_syntax
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.engines.structured import SUPPORTED_TEMPLATES
 
 MAIN = Path("/home/turbotowerlnx/Documents/Master/TFM/TFM-schema-rm-rl")  # stored bundles live here

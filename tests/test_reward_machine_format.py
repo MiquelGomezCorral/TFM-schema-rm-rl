@@ -9,9 +9,9 @@ from xml.etree import ElementTree
 from scripts.render_rm import render_reward_machine
 from src.arm_fm.runtime import RewardMachineRuntime
 from src.compiler import (
-    ClauseProposal,
-    Proposal,
+    FormulaClause,
     RewardSwitches,
+    TaskClauses,
     build_compilation_result,
     parse_paper_reward_machine,
     parse_reward_machine,
@@ -37,10 +37,10 @@ class RewardMachineFormatTests(unittest.TestCase):
         environment = EnvironmentDescription.from_markdown(
             "# Demo\n## Propositions\n- `done`: Completion event", source="demo.md"
         )
-        proposal = Proposal(
+        task_clauses = TaskClauses(
             "Finish twice",
             (
-                ClauseProposal(
+                FormulaClause(
                     "Finish twice",
                     "ExistenceTwo",
                     ("done",),
@@ -64,7 +64,7 @@ class RewardMachineFormatTests(unittest.TestCase):
         }
         # The end judgment is off by default; the round trip keeps its lines in the text.
         result = build_compilation_result(
-            environment, proposal, (dfa,), RewardSwitches(reward_end_judgment=True)
+            environment, task_clauses, (dfa,), RewardSwitches(reward_end_judgment=True)
         )
         expected = """REWARD_MACHINE:
 STATES: u0, u1, u2
@@ -124,7 +124,7 @@ u1: hard 1, soft 2
 """
         self.assertEqual(serialize_paper_reward_machine(parse_paper_reward_machine(text)), text)
         self.assertEqual(serialize_reward_machine(parse_reward_machine(text)), text)
-        self.assertEqual(parse_paper_reward_machine(text).judgment.end_charge("u1"), -3)
+        self.assertEqual(parse_paper_reward_machine(text).judgment.end_penalty("u1"), -3)
 
     def test_import_preserves_guards_self_loops_and_else(self):
         text = """REWARD_MACHINE:

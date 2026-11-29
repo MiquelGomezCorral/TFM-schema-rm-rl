@@ -23,7 +23,7 @@ from src.arm_fm.environments import gym_step_limit
 from src.benchmark.declare_judge import ltlf_of
 from src.benchmark.rm_facts import _normalized
 from src.compiler import serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 
 ENTRY = Path(__file__).resolve().parent.parent
 CARDS = ENTRY / "evidence" / "cards"

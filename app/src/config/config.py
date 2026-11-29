@@ -230,18 +230,18 @@ class Configuration:
     # The only models that generate or repair benchmark labeling (the thesis' small pair).
     REPAIR_MODELS: ClassVar[tuple[str, ...]] = ("deepseek-v4.1-flash", "glm-5.3-flash")
     # The provider sometimes answers HTTP 400 at random; the same call is repeated this many
-    # times, this far apart, before it counts as a failure. Repeats use no proposal attempt.
+    # times, this far apart, before it counts as a failure. Repeats use no generation attempt.
     # A repeat uses a new provider session, because OpenCode's 400 sticks to the session.
     PROVIDER_RETRIES: ClassVar[int] = 10
     PROVIDER_RETRY_WAIT_S: ClassVar[float] = 1.0
     # A prompt carries a machine's text whole up to this many characters and a state list above
     # it (the critics, the labeling generator and the state tagger, which reads its batch's
-    # states). The tables grow with the product of the clause automata (2.4M characters at 6
+    # states). The tables grow with the intersection of the clause automata (2.4M characters at 6
     # clauses, 7.2M at 7, 24M at 9 for shop-boil), and the model's window is 1M tokens.
     MACHINE_PROMPT_MAX_CHARS: ClassVar[int] = 200_000
     MAX_TASK_CLAUSES: ClassVar[int] = 25
-    # The pay unit, in whole units: paid per stage a clause gets closer to done, and charged per
-    # stage back or newly owed; each clause counts the longest remaining path of its own DFA.
+    # The pay unit, in whole units: paid per stage a clause gets closer to done, and penalised
+    # per stage back or newly owed; each clause counts the longest remaining path of its own DFA.
     # Every other pay is a multiple of it, so this is the one place that sets the scale.
     PROGRESS_REWARD: ClassVar[float] = 1.0
     TASK_COMPLETION_REWARD: ClassVar[float] = 10 * PROGRESS_REWARD
@@ -278,16 +278,16 @@ class Configuration:
     # A soft Absence's broken state folds into the satisfied state it equals: fewer states, the same
     # pay. It needs ``recurrent_soft_penalty`` on, and a bundle records it.
     fold_soft_absence: bool = True
-    # On by default since 2026-11-21: after pricing, states that pay the same and lead to the same
-    # states on every step, and carry the same end facts, are merged into one (fewer states, the
-    # same pay). A bundle records it; one that records none was made with it off.
+    # On by default since 2026-11-21: after reward assignment, states that pay the same, lead to
+    # the same states on every step and carry the same end facts are merged into one (fewer
+    # states, the same pay). A bundle records it; one that records none was made with it off.
     minimize_machine: bool = True
     # What one soft break costs, in pay units (paid as a negative reward). 1: at 2.5 and above the
-    # agents learned to idle (E2), and a stream of soft breaks is priced by the hard ceiling below.
+    # agents learned to idle (E2), and a stream of soft breaks is covered by the hard ceiling below.
     soft_break_cost: float = 1 * PROGRESS_REWARD
     # On by default: where soft rules repeat, the hard break (the edge into the well) costs one
     # progress unit more than the worst stream of soft breaks the run can discount
-    # (``hard_break_charge``), so breaking a hard rule never pays better than breaking soft ones.
+    # (``hard_break_price``), so breaking a hard rule never pays better than breaking soft ones.
     # Off, the hard break costs the flat ``WELL_REWARD`` (a stream of soft breaks can outweigh it).
     # It needs the run's ``gamma``, the level's step limit and how many soft rules can break on
     # one step (``soft_breaks_per_step``: it depends on the environment and the task, so the user
@@ -297,14 +297,14 @@ class Configuration:
     step_limit: int | None = None
     soft_breaks_per_step: int = 1
     # Reward switches for the ablation: off, a term pays 0 (completion is never switched off).
-    # Progress; the well's flat charge (the well stays a rejecting sink); a soft rule's break; a
+    # Progress; the well's flat price (the well stays a rejecting sink); a soft rule's break; a
     # soft rule still pending at the finish; the end judgment (each stage a clause still owes
-    # charged where the environment ends the episode, also on the edges into the well).
+    # penalised where the environment ends the episode, also on the edges into the well).
     reward_progress: bool = True
     reward_well: bool = True
     reward_soft_break: bool = True
     reward_soft_pending: bool = True
-    # Off by default (D2): the end judgment and the owed charge on the well edges. To switch them
+    # Off by default (D2): the end judgment and the owed penalty on the well edges. To switch them
     # on by default, flip this one line.
     reward_end_judgment: bool = False
     # Off by default.

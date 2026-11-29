@@ -29,7 +29,7 @@ _HISTORY_SOURCES = {
 def record_attempt_failure(
     progress: Progress,
     history: list[dict[str, object]],
-    proposal_text: str | None,
+    clauses_text: str | None,
     compiled: CompilationResult | None,
     error: Exception,
 ) -> None:
@@ -43,7 +43,7 @@ def record_attempt_failure(
         reason, outcome = f"provider failed: {error}", "kept"
     else:
         reason, outcome = f"proposal invalid: {error}", "used"
-        append_history(history, proposal_text, compiled, progress.current_step, error)
+        append_history(history, clauses_text, compiled, progress.current_step, error)
     progress.warn(
         f"{reason}, attempt {progress.current_attempt}/{progress.attempt_limit} {outcome}"
     )
@@ -51,19 +51,19 @@ def record_attempt_failure(
 
 def append_history(
     history: list[dict[str, object]],
-    proposal_text: str | None,
+    clauses_text: str | None,
     compiled: CompilationResult | None,
     step: PipelineStep,
     feedback: object,
 ) -> None:
-    """Keep bounded retry context for the next proposal attempt."""
+    """Keep bounded retry context for the next generation attempt."""
     entry: dict[str, object] = {
         "source": _HISTORY_SOURCES.get(step, step.value),
         "pipeline_step": step.value,
         "feedback": str(feedback),
     }
-    if proposal_text is not None:
-        entry["proposal"] = proposal_text
+    if clauses_text is not None:
+        entry["proposal"] = clauses_text
     if compiled is not None:
         entry["compiled_rm"] = compiled.text
     history.append(entry)
@@ -79,7 +79,7 @@ def setup_environment_and_engines(
 ) -> tuple[EnvironmentDescription, GenericEngine, GenericEngine | None]:
     """Load the environment and create the compiler's role engines for one run.
 
-    The generator engine proposes clauses and state descriptions. The critic
+    The generator engine generates clauses and state descriptions. The critic
     engine reviews the compiled candidate and is None only when the critic is disabled.
 
     Raises:

@@ -20,12 +20,12 @@ from .errors import (
 )
 from .structured import (
     CriticResult,
-    ProposalSelection,
+    GeneratorClause,
+    clauses_schema,
     critic_schema,
+    parse_clauses,
     parse_critic,
-    parse_proposal,
     parse_state_descriptions,
-    proposal_schema,
     state_descriptions_schema,
 )
 
@@ -53,7 +53,7 @@ def _is_context_overflow(error: BadRequestError) -> bool:
 
 
 class GenericEngine:
-    """Shared proposal and critic workflow for structured-output providers."""
+    """Shared Generator and Critic workflow for structured-output providers."""
 
     # Set by the pipeline so the provider retry loop stops when the client stops the run.
     should_stop: Callable[[], bool] | None = None
@@ -88,18 +88,18 @@ class GenericEngine:
             raise RuntimeError(f"{self.provider_name} does not provide text artifact requests")
         return self._call_provider(self._request_text, stage, system, user)
 
-    def propose_task(
+    def generate_clauses(
         self,
         task: str,
         history: str = "",
-    ) -> tuple[ProposalSelection, ...]:
-        """Request and validate one constrained proposal per task clause."""
-        schema = proposal_schema(task, self.environment)
+    ) -> tuple[GeneratorClause, ...]:
+        """Request and validate the Generator's constrained answer, one entry per task clause."""
+        schema = clauses_schema(task, self.environment)
         response_text = self._request_structured(
-            read_prompt("compiler", "creator"),
+            read_prompt("compiler", "generator"),
             render_prompt(
                 "compiler",
-                "creator",
+                "generator",
                 environment_markdown=self.environment.markdown,
                 task=task,
                 history=history,
@@ -107,7 +107,7 @@ class GenericEngine:
             schema,
             "declare_proposal",
         )
-        return parse_proposal(response_text, self.environment, self.provider_name)
+        return parse_clauses(response_text, self.environment, self.provider_name)
 
     def describe_states(
         self,

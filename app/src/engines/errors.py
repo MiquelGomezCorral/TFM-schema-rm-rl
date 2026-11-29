@@ -18,7 +18,7 @@ CONTEXT_EXCEEDED = "context-exceeded"  # ends the reason a card records, after t
 
 
 class ProposalValidationError(ValueError):
-    """Report a refused or invalid model proposal."""
+    """Report a refused or invalid model answer."""
 
 
 class CriticValidationError(ValueError):

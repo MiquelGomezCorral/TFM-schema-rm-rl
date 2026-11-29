@@ -19,7 +19,7 @@ from src.compiler import (
     PaperRewardMachine,
     RuntimeTransition,
     machine_view,
-    materialize_proposal,
+    map_to_ltlf,
     parse_paper_reward_machine,
     serialize_paper_reward_machine,
 )
@@ -39,9 +39,9 @@ from src.engines import (
 from src.engines.errors import CriticValidationError, ProposalValidationError
 from src.engines.structured import (
     SUPPORTED_TEMPLATES,
+    clauses_schema,
+    parse_clauses,
     parse_critic,
-    parse_proposal,
-    proposal_schema,
 )
 from src.models import EnvironmentDescription
 
@@ -66,7 +66,7 @@ IBM_FLAT_FORMULAS = {
 class EngineTests(unittest.TestCase):
     def test_provider_classes_inherit_the_shared_workflow(self) -> None:
         methods = {
-            "propose_task",
+            "generate_clauses",
             "review_candidate",
             "describe_states",
             "_request_structured",
@@ -79,7 +79,7 @@ class EngineTests(unittest.TestCase):
         environment = EnvironmentDescription.from_markdown(
             "# Demo\n## Propositions\n- `a`: First\n- `b`: Second", source="demo.md"
         )
-        variants = proposal_schema("Task", environment)["properties"]["clauses"]["items"]["anyOf"]
+        variants = clauses_schema("Task", environment)["properties"]["clauses"]["items"]["anyOf"]
         patterns = {name for item in variants for name in item["properties"]["pattern"]["enum"]}
         self.assertEqual(patterns, {template.value for template in TemplateEnum})
         self.assertEqual(set(IBM_FLAT_FORMULAS), set(SUPPORTED_TEMPLATES))
@@ -91,13 +91,15 @@ class EngineTests(unittest.TestCase):
                 "propositions": ["a", "b"][:arity],
                 "priority": "soft",
             }
-            selections = parse_proposal(json.dumps({"clauses": [clause]}), environment, "Test")
-            proposal = materialize_proposal("Task", selections)
-            self.assertEqual(proposal.clauses[0].ltlf_formula, IBM_FLAT_FORMULAS[pattern])
+            generator_clauses = parse_clauses(
+                json.dumps({"clauses": [clause]}), environment, "Test"
+            )
+            task_clauses = map_to_ltlf("Task", generator_clauses)
+            self.assertEqual(task_clauses.clauses[0].ltlf_formula, IBM_FLAT_FORMULAS[pattern])
 
             clause["propositions"] = ["a", "b"][: 3 - arity]
             with self.assertRaises(ProposalValidationError):
-                parse_proposal(json.dumps({"clauses": [clause]}), environment, "Test")
+                parse_clauses(json.dumps({"clauses": [clause]}), environment, "Test")
 
         valid = {
             "normalized_clause": "a before b",
@@ -107,7 +109,7 @@ class EngineTests(unittest.TestCase):
         }
         for invalid in ({"propositions": ["a", "a"]}, {"priority": "none"}):
             with self.assertRaises(ProposalValidationError):
-                parse_proposal(json.dumps({"clauses": [valid | invalid]}), environment, "Test")
+                parse_clauses(json.dumps({"clauses": [valid | invalid]}), environment, "Test")
 
     @patch("src.engines.provider_engines.OpenAI")
     def test_providers_read_their_own_environment(self, openai) -> None:
@@ -175,9 +177,9 @@ class EngineTests(unittest.TestCase):
         )
 
         engine = AntigravityEngine(ENVIRONMENT, "gemini-model")
-        proposal = engine.propose_task("Finish")
+        generator_clauses = engine.generate_clauses("Finish")
 
-        self.assertEqual(proposal[0].normalized_clause, "finish")
+        self.assertEqual(generator_clauses[0].normalized_clause, "finish")
         call = run.call_args
         command = call.args[0]
         self.assertNotIn("--print", command)
@@ -245,14 +247,14 @@ class EngineTests(unittest.TestCase):
             with self.subTest(failure=type(failure).__name__):
                 run.side_effect = failure
                 with self.assertRaises(expected):
-                    engine.propose_task("Finish")
+                    engine.generate_clauses("Finish")
 
         run.side_effect = None
         run.return_value = subprocess.CompletedProcess(
             ["agy"], 1, stdout="", stderr="authentication required"
         )
         with self.assertRaisesRegex(ImmediateEngineError, "authentication failed"):
-            engine.propose_task("Finish")
+            engine.generate_clauses("Finish")
 
         run.return_value = subprocess.CompletedProcess(
             ["agy"],
@@ -282,7 +284,7 @@ class EngineTests(unittest.TestCase):
             stderr="",
         )
         with self.assertRaisesRegex(ImmediateEngineError, "model is unavailable"):
-            engine.propose_task("Finish")
+            engine.generate_clauses("Finish")
 
         run.return_value = subprocess.CompletedProcess(
             ["agy"],
@@ -300,7 +302,7 @@ class EngineTests(unittest.TestCase):
             stderr="",
         )
         with self.assertRaisesRegex(ImmediateEngineError, "authentication failed"):
-            engine.propose_task("Finish")
+            engine.generate_clauses("Finish")
 
         run.return_value = subprocess.CompletedProcess(
             ["agy"],
@@ -314,7 +316,7 @@ class EngineTests(unittest.TestCase):
             stderr="",
         )
         with self.assertRaisesRegex(ImmediateEngineError, "model is unavailable"):
-            engine.propose_task("Finish")
+            engine.generate_clauses("Finish")
 
     @patch("src.engines.provider_engines.subprocess.run")
     def test_antigravity_rejects_invalid_streams(self, run) -> None:
@@ -388,7 +390,7 @@ class EngineTests(unittest.TestCase):
             with self.subTest(output=output):
                 run.return_value = subprocess.CompletedProcess(["agy"], 0, stdout=output, stderr="")
                 with self.assertRaises(ImmediateEngineError):
-                    engine.propose_task("Finish")
+                    engine.generate_clauses("Finish")
 
     def test_critic_verdict_must_agree_with_its_feedback_prefix(self) -> None:
         def verdict(accepted: bool, feedback: str) -> str:
@@ -423,12 +425,12 @@ class EngineTests(unittest.TestCase):
 
         engine = GenericEngine(ENVIRONMENT, "test-model", "Test", request)
 
-        proposal = engine.propose_task("Finish")
+        generator_clauses = engine.generate_clauses("Finish")
         review = engine.review_candidate(
             "Finish", '[{"pattern": "Existence"}]', "REWARD_MACHINE:", ("Rule-only task",)
         )
 
-        self.assertEqual(proposal[0].normalized_clause, "finish")
+        self.assertEqual(generator_clauses[0].normalized_clause, "finish")
         self.assertTrue(review.accepted)
         self.assertEqual([request[-1] for request in requests], ["declare_proposal", "critic"])
         self.assertIn('[{"pattern": "Existence"}]', requests[1][2])
@@ -660,7 +662,7 @@ class EngineTests(unittest.TestCase):
 
         # Every other stage stops the same way and names itself in the reason.
         stages = {
-            "declare-proposal": lambda engine: engine.propose_task("Finish"),
+            "declare-proposal": lambda engine: engine.generate_clauses("Finish"),
             "rm-tagger": lambda engine: engine.describe_states(
                 "Finish", "[]", "RM", {"u0": "final"}
             ),
@@ -745,8 +747,8 @@ class EngineTests(unittest.TestCase):
         )
 
     @patch("src.engines.provider_engines.subprocess.run")
-    def test_opencode_go_pi_validates_proposal_and_critic(self, run) -> None:
-        proposal = '{"clauses":[{"normalized_clause":"finish","pattern":"Existence","propositions":["done"],"priority":"hard"}]}'
+    def test_opencode_go_pi_validates_clauses_and_critic(self, run) -> None:
+        clauses_text = '{"clauses":[{"normalized_clause":"finish","pattern":"Existence","propositions":["done"],"priority":"hard"}]}'
         critic = '{"accepted":true,"feedback":"task is grounded"}'
 
         def event(text):
@@ -761,13 +763,15 @@ class EngineTests(unittest.TestCase):
             )
 
         run.side_effect = [
-            subprocess.CompletedProcess(["pi"], 0, stdout=event(proposal), stderr=""),
+            subprocess.CompletedProcess(["pi"], 0, stdout=event(clauses_text), stderr=""),
             subprocess.CompletedProcess(["pi"], 0, stdout=event(critic), stderr=""),
         ]
 
         engine = OpenCodeEngine(ENVIRONMENT, "opencode-go/mimo-v2.5", reasoning="none")
-        self.assertEqual(engine.propose_task("Finish")[0].normalized_clause, "finish")
-        self.assertTrue(engine.review_candidate("Finish", proposal, "REWARD_MACHINE:", ()).accepted)
+        self.assertEqual(engine.generate_clauses("Finish")[0].normalized_clause, "finish")
+        self.assertTrue(
+            engine.review_candidate("Finish", clauses_text, "REWARD_MACHINE:", ()).accepted
+        )
         command = run.call_args_list[0].args[0]
         self.assertEqual(command[command.index("--model") + 1], "opencode-go/mimo-v2.5")
         for flag in (

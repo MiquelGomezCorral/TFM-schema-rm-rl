@@ -9,8 +9,8 @@ order named the RespondedExistence redundant; since the fix both orders name Exi
 from flat_tool import compile_dfa
 
 from src.compiler.critic_clues import critic_clues
-from src.compiler.pipeline import ClauseProposal
-from src.compiler.reward_layer import build_reward_machine
+from src.compiler.pipeline import FormulaClause
+from src.compiler.rm_refinement import build_reward_machine
 from src.config import PriorityLevel
 from src.utils import ltlf_of
 
@@ -25,7 +25,7 @@ ORDERS = {
 
 def clue_block(clauses: list[tuple[str, tuple[str, ...]]]) -> str:
     proposals = [
-        ClauseProposal(f"{p}{props}", p, props, PriorityLevel.HARD, ltlf_of(p, props))
+        FormulaClause(f"{p}{props}", p, props, PriorityLevel.HARD, ltlf_of(p, props))
         for p, props in clauses
     ]
     machine_dfas = [compile_dfa(c.ltlf_formula) for c in proposals]

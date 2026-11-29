@@ -19,12 +19,12 @@ import p2_sim as sim
 from src.arm_fm.runtime import RewardMachineEnvironment, RewardMachineRuntime
 from src.compiler import (
     PaperRewardMachine,
-    compile_dfas,
-    materialize_proposal,
+    map_to_ltlf,
     parse_paper_reward_machine,
     serialize_reward_machine,
+    translate_formulas,
 )
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.config import PriorityLevel
 
 BOX = ["box_fell", "box_on_shelf"]
@@ -62,8 +62,8 @@ class CutOffEnvironment:
 
 def compile_machine(clauses: list[tuple[str, list[str], str]]) -> PaperRewardMachine:
     """The clauses together, compiled by the real layer (recurrent soft rules on)."""
-    proposal = materialize_proposal("probe", [sim.selection(*clause) for clause in clauses])
-    dfas = compile_dfas(proposal, sim.CONFIG)
+    proposal = map_to_ltlf("probe", [sim.selection(*clause) for clause in clauses])
+    dfas = translate_formulas(proposal, sim.CONFIG)
     soft = [clause.priority is PriorityLevel.SOFT for clause in proposal.clauses]
     result = build_reward_machine(dfas, soft, RewardSwitches(recurrent_soft_penalty=True))
     return parse_paper_reward_machine(serialize_reward_machine(result.reward_machine))

@@ -16,10 +16,10 @@ from pathlib import Path
 
 from pylogics.syntax.ltl import Atomic
 
-from src.compiler import compile_dfas, materialize_proposal, serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler import map_to_ltlf, serialize_reward_machine, translate_formulas
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.config import Configuration, PriorityLevel
-from src.engines.structured import SUPPORTED_TEMPLATES, ProposalSelection
+from src.engines.structured import SUPPORTED_TEMPLATES, GeneratorClause
 from src.utils.presentation import ltlf_of, pretty_ltlf
 
 CARDS = {
@@ -29,9 +29,9 @@ CARDS = {
 }
 
 
-def selection(pattern: str, propositions: tuple[str, ...], priority: str) -> ProposalSelection:
+def selection(pattern: str, propositions: tuple[str, ...], priority: str) -> GeneratorClause:
     template_class, _ = SUPPORTED_TEMPLATES[pattern]
-    return ProposalSelection(
+    return GeneratorClause(
         normalized_clause=f"{pattern}({', '.join(propositions)})",
         pattern=pattern,
         propositions=propositions,
@@ -47,8 +47,8 @@ def main() -> None:
     for card_id in sys.argv[2:]:
         card = CARDS[card_id]
         selections = [selection(p, tuple(props), priority) for p, props, priority in card["expect"]]
-        proposal = materialize_proposal(card["task"], selections)
-        dfas = compile_dfas(proposal, config)
+        proposal = map_to_ltlf(card["task"], selections)
+        dfas = translate_formulas(proposal, config)
         soft = [clause.priority is PriorityLevel.SOFT for clause in proposal.clauses]
         result = build_reward_machine(dfas, soft, RewardSwitches.from_config(config))
         text = serialize_reward_machine(result.reward_machine)

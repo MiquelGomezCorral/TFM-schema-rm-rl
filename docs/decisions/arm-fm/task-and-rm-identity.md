@@ -258,7 +258,7 @@ through their inputs and prompts, while both challenge the same generator.
 ## Enforcement
 
 - Task and clause boundaries are implemented in `app/src/compiler/pipeline.py` and
-  `app/src/compiler/reward_layer.py`.
+  `app/src/compiler/rm_refinement.py`.
 - Compiler text serialization and import reuse the ARM-FM format in
   `app/src/compiler/rm_format.py`, which the runtime also imports;
   `tests/test_reward_machine_format.py` checks interoperability.
@@ -289,7 +289,7 @@ through their inputs and prompts, while both challenge the same generator.
 - Reusable prompt contracts and rendering functions are packaged under `app/src/prompts`,
   while deterministic compiler ownership remains in `app/src/compiler/`.
 - Compiler critic instructions and worked examples live in
-  `app/src/prompts/compiler-rm/reward-machine-critic.system.md`; baseline prompts
+  `app/src/prompts/compiler-rm/critic-verdict.system.md`; baseline prompts
   remain separate under `app/src/prompts/arm_fm/`. Model compliance and preservation
   of baseline prompts and published evidence are Review-only. Runtime enforcement
   is listed in [RM execution](rm-execution.md).

@@ -21,7 +21,7 @@ from pylogics.syntax.ltl import Atomic
 from scripts.generate_larm import generate_compiler
 from scripts.generate_suite import ARM_FLAGS, PROVIDER_ERROR
 from src.arm_fm import generate_baseline_bundle
-from src.compiler import CompilationResult, Proposal
+from src.compiler import CompilationResult, TaskClauses
 from src.compiler.reward_machine import RewardMachineStructure
 from src.config import Configuration, PriorityLevel
 from src.engines import (
@@ -31,7 +31,7 @@ from src.engines import (
     ProposalValidationError,
     RetryableEngineError,
 )
-from src.engines.structured import ProposalSelection
+from src.engines.structured import GeneratorClause
 from src.models import EnvironmentDescription
 
 FACTS = "# Demo\n## Propositions\n- `done`: Finished\n"
@@ -155,7 +155,7 @@ def run_arm_fm(name: str, rm_script: list[str], critic: str = "accept") -> dict:
 #                                       FARM
 # ======================================================================================
 
-SELECTION = ProposalSelection(
+SELECTION = GeneratorClause(
     "finish done", "Existence", ("done",), PriorityLevel.HARD, Existence(Atomic("done"))
 )
 
@@ -178,7 +178,7 @@ class FarmEngine:
     def _step(script, count):
         return script[min(count, len(script) - 1)]
 
-    def propose_task(self, _task, history=""):
+    def generate_clauses(self, _task, history=""):
         del history  # the scripted engine ignores the repair history
         step = self._step(self.propose_script, self.proposals)
         self.proposals += 1
@@ -215,7 +215,7 @@ def run_farm(name: str, propose_script=("ok",), review_script=("ok",)) -> dict:
     labeling = EnvironmentDescription.from_markdown(MARKDOWN, source="demo.md")
     compiled = CompilationResult(
         facts,
-        Proposal(task="finish", clauses=()),
+        TaskClauses(task="finish", clauses=()),
         RewardMachineStructure((0, 1), 0, 1, (), ()),
         "rm",
     )
@@ -239,7 +239,7 @@ def run_farm(name: str, propose_script=("ok",), review_script=("ok",)) -> dict:
                 "scripts.generate_rm.setup_environment_and_engines",
                 return_value=(facts, generator, critic),
             ),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=compiled),
             patch.object(
                 EnvironmentDescription,

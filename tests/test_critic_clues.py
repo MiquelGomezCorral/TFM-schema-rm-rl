@@ -3,8 +3,8 @@
 import unittest
 
 from src.compiler.critic_clues import critic_clues
-from src.compiler.pipeline import ClauseProposal
-from src.compiler.reward_layer import build_reward_machine
+from src.compiler.pipeline import FormulaClause
+from src.compiler.rm_refinement import build_reward_machine
 from src.config import PriorityLevel
 
 
@@ -63,13 +63,13 @@ DFAS = {
 
 def clue_lines(*clauses):
     """The clue block's lines for these hard (pattern, events) clauses."""
-    proposals = [
-        ClauseProposal(f"{pattern} {events}", pattern, events, PriorityLevel.HARD, "")
+    formula_clauses = [
+        FormulaClause(f"{pattern} {events}", pattern, events, PriorityLevel.HARD, "")
         for pattern, *events in clauses
     ]
     dfas = [DFAS[pattern](*events) for pattern, *events in clauses]
     machine = build_reward_machine(dfas, [False] * len(dfas)).reward_machine
-    return critic_clues(proposals, dfas, machine).splitlines()
+    return critic_clues(formula_clauses, dfas, machine).splitlines()
 
 
 def redundant_lines(*clauses):

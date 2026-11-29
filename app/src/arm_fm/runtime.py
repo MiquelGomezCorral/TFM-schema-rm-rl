@@ -225,7 +225,7 @@ class RewardMachineEnvironment:
             if truncated and not terminated:
                 rm_reward += self.time_limit_penalty
         elif env_ended and not rm_ended:
-            rm_reward += self.judgment.end_charge(rm_step.destination)
+            rm_reward += self.judgment.end_penalty(rm_step.destination)
         self.execution_evidence.append(
             {
                 "valuation": dict(valuation),

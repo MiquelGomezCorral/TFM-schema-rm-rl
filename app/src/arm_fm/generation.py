@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from src.compiler import (
-    ClauseProposal,
     CompilationResult,
+    FormulaClause,
     PaperRewardMachine,
     RewardSwitches,
     compiler_machine_to_paper,
@@ -30,8 +30,8 @@ from src.engines import (
     ContextExceededError,
     CriticUnavailableError,
     CriticValidationError,
+    GeneratorClause,
     ImmediateEngineError,
-    ProposalSelection,
     RetryableEngineError,
     retry_critic,
 )
@@ -161,7 +161,7 @@ class _Generation:
     @classmethod
     def for_compiler_result(cls, result: CompilationResult, engine: object) -> _Generation:
         """Start from an accepted compiler machine whose labeling or descriptions are missing."""
-        run = cls(result.proposal.task, result.environment, engine)
+        run = cls(result.task_clauses.task, result.environment, engine)
         run.machine = compiler_machine_to_paper(
             result.reward_machine, result.environment.proposition_ids
         )
@@ -467,7 +467,7 @@ def adapt_compilation_result(
     machine = compiler_machine_to_paper(result.reward_machine, result.environment.proposition_ids)
     descriptions = dict(state_descriptions or {})
     manifest = BundleManifest(
-        task=result.proposal.task,
+        task=result.task_clauses.task,
         environment=str(result.environment.source),
         proposition_semantics={
             item.identifier: item.description for item in result.environment.propositions
@@ -476,7 +476,7 @@ def adapt_compilation_result(
         generation={"compiler_text": result.text},
         validation={"structural": True},
         inputs={
-            "task": result.proposal.task,
+            "task": result.task_clauses.task,
             "environment_markdown": getattr(result.environment, "markdown", ""),
         },
         effective_settings={"mode": "compiler"},
@@ -790,10 +790,10 @@ def _finish_compiler_bundle(
     # `clause_texts` holds each clause's sentence, in the same order, for the description prompt.
     bundle.manifest.generation["clauses"] = [
         [clause.pattern, list(clause.propositions), clause.priority.value]
-        for clause in result.proposal.clauses
+        for clause in result.task_clauses.clauses
     ]
     bundle.manifest.generation["clause_texts"] = [
-        clause.normalized_clause for clause in result.proposal.clauses
+        clause.normalized_clause for clause in result.task_clauses.clauses
     ]
     recorded_stages = {item.stage for item in attempts} or {"labeling", "descriptions"}
     bundle.manifest.generation.update(_attempt_metadata(attempts, recorded_stages))
@@ -852,7 +852,7 @@ def generate_compiler_labeling(
     )
     covered = compiled.environment.labeling_propositions(machine.used_propositions)
     context = {
-        "clauses_json": clauses_json(compiled.proposal.clauses),
+        "clauses_json": clauses_json(compiled.task_clauses.clauses),
         "state_descriptions_json": descriptions_json(compiled),
         "nodes_json": json.dumps(list(state_identifiers(compiled).values())),
         "propositions_json": json.dumps(
@@ -949,8 +949,8 @@ def state_identifiers(compiled: CompilationResult) -> dict[int, str]:
     return dict(zip(compiled.reward_machine.states, machine.states, strict=True))
 
 
-def clauses_json(clauses: Iterable[ClauseProposal | ProposalSelection]) -> str:
-    """Serialize clauses, as proposed or as compiled, for logs, history and prompts."""
+def clauses_json(clauses: Iterable[FormulaClause | GeneratorClause]) -> str:
+    """Serialize clauses, as generated or as compiled, for logs, history and prompts."""
     return json.dumps(
         [
             {

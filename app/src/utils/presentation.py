@@ -53,7 +53,7 @@ class Example:
 def ltlf_of(pattern: str, propositions: Sequence[str]) -> str:
     """Return the raw LTLf string the pipeline gives this IBM clause.
 
-    Same path as ``materialize_proposal``: the template class, ``to_ltlf()``, then the
+    Same path as ``map_to_ltlf``: the template class, ``to_ltlf()``, then the
     serializer FL-AT and MONA read.
     """
     template_class, _ = SUPPORTED_TEMPLATES[pattern]
@@ -100,7 +100,7 @@ def result_block(example: Example) -> str:
     )
     raw = "\n".join(f" - {_raw_ltlf(clause)}" for clause in example.clauses)
     return (
-        f"# IBM clauses in the proposal\n{clauses}\n\n"
+        f"# IBM clauses of the task\n{clauses}\n\n"
         f"# LTLf, one per clause\n{readable}\n\n"
         f"# Raw LTLf, as IBM writes it and MONA reads it\n{raw}\n\n"
         f"# RM text, as the compiler writes it\n{_rm_text_with_note(example)}"

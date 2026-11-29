@@ -2,8 +2,8 @@
 
 Counted from `app/src/prompts/**` after the S4 prompt loop of the FARM final plan (base commit
 `65b587b`, the generator prompt v5 plus the loop's edits). The first count was made at commit
-`42bc2f0` with 5 creator examples and 12 critic examples; v5 raised them to 8 and 15, and the loop
-added one critic example. The ordered-steps prompts (`6b28dd0`, 2026-11-19) added two creator
+`42bc2f0` with 5 Generator examples and 12 Critic examples; v5 raised them to 8 and 15, and the loop
+added one Critic example. The ordered-steps prompts (`6b28dd0`, 2026-11-19) added two Generator
 examples; the line ranges below are those of 2026-11-21.
 
 A worked example is a task wording followed by the answer the model should give for it: a
@@ -14,14 +14,14 @@ clause set, or a critic verdict. Output skeletons ("Return only: REWARD_MACHINE:
 
 | Prompt file | Lines | Role it reaches | Worked examples |
 | --- | --- | --- | --- |
-| `app/src/prompts/compiler-rm/declare-templates.md` | 84-117 | task-to-clause examples; inserted into the creator and critic system prompts | 10 |
-| `app/src/prompts/compiler-rm/reward-machine-critic.system.md` | 184-245 | critic system prompt, section "Worked example" | 8 (6 with a JSON verdict, 2 described in prose) |
-| `app/src/prompts/compiler-rm/reward-ltlf-creator.system.md` | none | clause creator | 0 |
+| `app/src/prompts/compiler-rm/declare-templates.md` | 84-117 | task-to-clause examples; inserted into the Generator and Critic system prompts | 10 |
+| `app/src/prompts/compiler-rm/critic-verdict.system.md` | 184-245 | Critic system prompt, section "Worked example" | 8 (6 with a JSON verdict, 2 described in prose) |
+| `app/src/prompts/compiler-rm/generator-clauses.system.md` | none | Generator | 0 |
 | `app/src/prompts/compiler-rm/reward-machine-tagger.system.md` | none | state description tagger | 0 |
 | `app/src/prompts/compiler-rm/labeling-generator.system.md` | none | labeling generator | 0 |
 | `app/src/prompts/compiler-rm/labeling-reviewer.system.md` | none | labeling critic | 0 |
 
-What each FARM model reads: the clause creator 10 examples, the reward-machine critic 18
+What each FARM model reads: the Generator 10 examples, the Critic 18
 (10 from `declare-templates.md`, 8 of its own), the tagger and both labeling roles none.
 
 ## ARM-FM prompts
@@ -39,7 +39,7 @@ output skeleton (the paper format) and seven rules instead.
 
 ## What this means for the comparison
 
-FARM's two reasoning roles (clause creator, machine critic) carry worked examples; ARM-FM's carry
+FARM's two reasoning roles (Generator, Critic) carry worked examples; ARM-FM's carry
 none. A FARM versus ARM-FM difference therefore mixes the pipelines' design with the prompt help
 each one gets. Options for the user: keep the prompts as they are and state the asymmetry in the
 paper, give ARM-FM matching examples, or remove the FARM examples for a control run.

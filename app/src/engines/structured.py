@@ -49,8 +49,8 @@ class CriticResult:
 
 
 @dataclass(frozen=True)
-class ProposalSelection:
-    """One validated task-clause selection returned by the model."""
+class GeneratorClause:
+    """One validated task clause as the Generator returns it."""
 
     normalized_clause: str
     pattern: str
@@ -64,7 +64,7 @@ class ProposalSelection:
 # ======================================================================================
 
 
-def proposal_schema(task: str, environment: EnvironmentDescription) -> dict:
+def clauses_schema(task: str, environment: EnvironmentDescription) -> dict:
     """Build the constrained schema for one nonempty task."""
     if not task.strip():
         raise ValueError("Tasks must be nonempty")
@@ -162,18 +162,18 @@ def parse_critic(response_text: str) -> CriticResult:
     return CriticResult(output["accepted"], feedback)
 
 
-def parse_proposal(
+def parse_clauses(
     response_text: str,
     environment: EnvironmentDescription,
     provider_name: str,
-) -> tuple[ProposalSelection, ...]:
+) -> tuple[GeneratorClause, ...]:
     try:
         output = json.loads(response_text)
     except (TypeError, json.JSONDecodeError) as error:
         raise ProposalValidationError(
             f"{provider_name} returned malformed structured output: {error}"
         ) from error
-    return _validate_proposal(output, environment)
+    return _validate_clauses(output, environment)
 
 
 # The roles the tagger reads beside each state (`tag_states`); a reply echoing one is no description.
@@ -245,10 +245,10 @@ def completion_text(response) -> str:
     raise ProposalValidationError("OpenCode returned no structured proposal")
 
 
-def _validate_proposal(
+def _validate_clauses(
     output: object,
     environment: EnvironmentDescription,
-) -> tuple[ProposalSelection, ...]:
+) -> tuple[GeneratorClause, ...]:
     if not isinstance(output, dict) or set(output) != {"clauses"}:
         raise ProposalValidationError("Structured output has unexpected fields")
     clauses = output["clauses"]
@@ -262,7 +262,7 @@ def _validate_proposal(
 def _validate_clause(
     clause: object,
     environment: EnvironmentDescription,
-) -> ProposalSelection:
+) -> GeneratorClause:
     expected_fields = {"normalized_clause", "pattern", "propositions", "priority"}
     if not isinstance(clause, dict) or set(clause) != expected_fields:
         raise ProposalValidationError("A clause has unexpected fields")
@@ -295,7 +295,7 @@ def _validate_clause(
         raise ProposalValidationError(f"Unsupported priority: {clause['priority']!r}") from error
 
     template = template_class(*(Atomic(symbol) for symbol in symbols))
-    return ProposalSelection(
+    return GeneratorClause(
         normalized_clause=normalized_clause.strip(),
         pattern=pattern,
         propositions=tuple(symbols),

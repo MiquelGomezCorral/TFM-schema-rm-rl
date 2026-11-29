@@ -18,8 +18,8 @@ from scripts.generate_larm import generate_compiler
 from scripts.generate_rm import EMBEDDING_INSTRUCTION, generate_rm, tag_states
 from src.compiler import (
     CompilationResult,
-    Proposal,
     RewardSwitches,
+    TaskClauses,
     compiler_machine_to_paper,
     serialize_paper_reward_machine,
 )
@@ -33,7 +33,7 @@ from src.engines import (
     ProposalValidationError,
     RetryableEngineError,
 )
-from src.engines.structured import ProposalSelection, parse_critic
+from src.engines.structured import GeneratorClause, parse_critic
 from src.models import EnvironmentDescription, EnvironmentValidationError
 from src.utils import (
     GenerationHooks,
@@ -50,7 +50,7 @@ CODE = "# Demo: code notes\n\n## Labeling API\n\n- `env.grid.get(x, y)`: the obj
 # What the clause generator and the critic load, and what the labeling steps load.
 ENV = EnvironmentDescription.from_markdown(FACTS, source="demo.md")
 LABELING_ENV = EnvironmentDescription.from_markdown(f"{FACTS}\n\n{CODE}", source="demo.md")
-SELECTION = ProposalSelection(
+SELECTION = GeneratorClause(
     "finish done",
     "Existence",
     ("done",),
@@ -60,7 +60,7 @@ SELECTION = ProposalSelection(
 
 
 def prop(task="finish"):
-    return Proposal(task=task, clauses=())
+    return TaskClauses(task=task, clauses=())
 
 
 def result(text="serialized-rm"):
@@ -106,7 +106,7 @@ class Engine:
         self.candidates = []
         self.warnings = []
         self.histories = []
-        self.proposals = []
+        self.generator_replies = []
         self.tag_nodes = []
         self.tag_results = []
         self.labeling_requests = []
@@ -114,9 +114,9 @@ class Engine:
         self.labeling_results = []
         self.labeling_verdicts = []
 
-    def propose_task(self, task, history=""):
+    def generate_clauses(self, task, history=""):
         self.histories.append(history)
-        value = self.proposals.pop(0) if self.proposals else (SELECTION,)
+        value = self.generator_replies.pop(0) if self.generator_replies else (SELECTION,)
         if isinstance(value, BaseException):
             raise value
         return value
@@ -195,7 +195,7 @@ class OrchestrationTests(unittest.TestCase):
                 return_value=tuple(Path(f"out-{i}.rm") for i in range(len(tasks))),
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch(
                 "scripts.generate_rm.build_compilation_result",
                 return_value=compiled or result(),
@@ -209,7 +209,7 @@ class OrchestrationTests(unittest.TestCase):
         self.saved.assert_called_once()
 
     def test_generator_that_never_answers_draws_no_candidate(self):
-        self.engine.proposals = [RetryableEngineError("generator unavailable")] * 20
+        self.engine.generator_replies = [RetryableEngineError("generator unavailable")] * 20
         run_stats = []
         CONFIG = Configuration(environment="demo.md", tasks=["finish"], output="out.rm")
         with (
@@ -270,7 +270,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", side_effect=compiled),
         ):
             self.assertTrue(
@@ -281,7 +281,7 @@ class OrchestrationTests(unittest.TestCase):
         self.assertIn('"source": "critic"', self.engine.histories[1])
 
     def test_candidates_use_attempts_and_provider_outages_do_not(self):
-        self.engine.proposals = [
+        self.engine.generator_replies = [
             RetryableEngineError("provider down"),
             RetryableEngineError("timeout"),
             ProposalValidationError("malformed"),
@@ -294,7 +294,7 @@ class OrchestrationTests(unittest.TestCase):
         )
 
         self.assertTrue(accepted)
-        # The malformed proposal and the critic rejection each use an attempt; the two
+        # The malformed answer and the critic rejection each use an attempt; the two
         # provider outages before them use none.
         self.assertTrue(any("attempt 3/3 accepted" in message for message in messages))
         self.assertEqual(len(warnings), 3)
@@ -304,7 +304,7 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual([item["source"] for item in history], ["generator", "critic"])
 
     def test_empty_provider_answer_is_a_content_failure_with_history(self):
-        proposal = (
+        clauses_reply = (
             '{"clauses":[{"normalized_clause":"finish done","pattern":"Existence",'
             '"propositions":["done"],"priority":"hard"}]}'
         )
@@ -318,7 +318,7 @@ class OrchestrationTests(unittest.TestCase):
             create = openai.return_value.chat.completions.create
             create.side_effect = [
                 [],
-                streamed_reply(proposal),
+                streamed_reply(clauses_reply),
                 streamed_reply('{"u0": "start", "u1": "done"}'),
             ]
             self.engine = OpenCodeEngine(ENV, "model")
@@ -330,7 +330,7 @@ class OrchestrationTests(unittest.TestCase):
         self.assertIn("OpenCode returned no structured proposal", retry_prompt)
 
     def test_empty_tagging_answer_stays_inside_the_tagging_loop(self):
-        proposal = (
+        clauses_reply = (
             '{"clauses":[{"normalized_clause":"finish done","pattern":"Existence",'
             '"propositions":["done"],"priority":"hard"}]}'
         )
@@ -348,11 +348,11 @@ class OrchestrationTests(unittest.TestCase):
                 patch("src.engines.provider_engines.OpenAI") as openai,
             ):
                 create = openai.return_value.chat.completions.create
-                create.side_effect = [streamed_reply(proposal), *tagging]
+                create.side_effect = [streamed_reply(clauses_reply), *tagging]
                 self.engine = OpenCodeEngine(ENV, "model")
                 self.assertEqual(self.execute(hooks=hooks), accepted)
 
-            # One proposal and one critic review, however the tagging requests end.
+            # One generation and one critic review, however the tagging requests end.
             self.assertEqual(create.call_count, 1 + len(tagging))
             self.assertEqual(len(self.critic.candidates), 1)
             self.assertEqual(len(warnings), len(tagging) - (1 if accepted else 0))
@@ -405,7 +405,7 @@ class OrchestrationTests(unittest.TestCase):
         CONFIG = Configuration(environment="demo.md", tasks=["  "], output="out.rm")
         with (
             patch("scripts.generate_rm.setup_environment_and_engines") as setup,
-            patch("scripts.generate_rm._Pipeline._generate_proposal") as propose,
+            patch("scripts.generate_rm._Pipeline._generate_clauses") as propose,
             self.assertRaises(ValueError),
         ):
             generate_rm(CONFIG)
@@ -414,7 +414,7 @@ class OrchestrationTests(unittest.TestCase):
 
     def test_retryable_immediate_and_mona_failures(self):
         self.critic.verdicts = [CriticResult(True, "ok")]
-        self.engine.proposals = [RetryableEngineError("rate"), (SELECTION,)]
+        self.engine.generator_replies = [RetryableEngineError("rate"), (SELECTION,)]
         with (
             patch(
                 "scripts.generate_rm.setup_environment_and_engines",
@@ -424,7 +424,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(
@@ -451,7 +451,9 @@ class OrchestrationTests(unittest.TestCase):
             patch(
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
-            patch("scripts.generate_rm.compile_dfas", side_effect=RuntimeError("MONA failed")),
+            patch(
+                "scripts.generate_rm.translate_formulas", side_effect=RuntimeError("MONA failed")
+            ),
         ):
             self.assertFalse(
                 generate_rm(Configuration(environment="demo.md", tasks=["finish"], output="out.rm"))
@@ -469,7 +471,8 @@ class OrchestrationTests(unittest.TestCase):
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
             patch(
-                "scripts.generate_rm.compile_dfas", side_effect=[ValueError("bad candidate"), ()]
+                "scripts.generate_rm.translate_formulas",
+                side_effect=[ValueError("bad candidate"), ()],
             ),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
@@ -484,9 +487,9 @@ class OrchestrationTests(unittest.TestCase):
             )
         self.assertIn('"source": "compiler"', self.engine.histories[1])
 
-    def test_malformed_proposal_is_recorded_as_generator_source(self):
+    def test_malformed_clauses_are_recorded_as_generator_source(self):
         self.critic.verdicts = [CriticResult(True, "ok")]
-        self.engine.proposals = [ProposalValidationError("malformed"), (SELECTION,)]
+        self.engine.generator_replies = [ProposalValidationError("malformed"), (SELECTION,)]
         with (
             patch(
                 "scripts.generate_rm.setup_environment_and_engines",
@@ -496,7 +499,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(
@@ -532,7 +535,7 @@ class OrchestrationTests(unittest.TestCase):
         order = []
         engine = SimpleNamespace(
             environment=ENV,
-            propose_task=lambda task, history="": order.append("generator") or (SELECTION,),
+            generate_clauses=lambda task, history="": order.append("generator") or (SELECTION,),
             describe_states=lambda *args, **kwargs: order.append("tagger") or ("first", "second"),
             review_candidate=lambda task, clauses, candidate, warnings=(), clues="": (
                 order.append("critic") or CriticResult(True, "ok")
@@ -549,11 +552,11 @@ class OrchestrationTests(unittest.TestCase):
             ),
             patch("src.utils.generation_pipeline.save_results"),
             patch(
-                "scripts.generate_rm.materialize_proposal",
+                "scripts.generate_rm.map_to_ltlf",
                 side_effect=lambda *args: order.append("LTLf") or prop(),
             ),
             patch(
-                "scripts.generate_rm.compile_dfas",
+                "scripts.generate_rm.translate_formulas",
                 side_effect=lambda *args, **kwargs: order.append("DFA") or (),
             ),
             patch(
@@ -567,7 +570,7 @@ class OrchestrationTests(unittest.TestCase):
             ["generator", "LTLf", "DFA", "RM", "critic", "tagger"],
         )
 
-    def test_tagging_retries_exhaust_without_restarting_proposals(self):
+    def test_tagging_retries_exhaust_without_restarting_generation(self):
         self.critic.verdicts = [CriticResult(True, "ok")]
         self.engine.tag_results = [RetryableEngineError("malformed descriptions")] * 3
         failures = []
@@ -581,7 +584,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             status = generate_rm(
@@ -613,7 +616,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
             patch("src.utils.generation_pipeline._preflight_labeling_bundles"),
             patch(
@@ -647,7 +650,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(
@@ -688,7 +691,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(
@@ -706,7 +709,7 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(self.engine.labeling_requests, [])
         self.assertEqual(self.critic.labeling_reviews, [])
 
-    def test_labeling_retries_exhaust_without_restarting_proposals(self):
+    def test_labeling_retries_exhaust_without_restarting_generation(self):
         self.critic.verdicts = [CriticResult(True, "ok")]
         self.engine.labeling_results = [RuntimeError("provider down")] * 3
         failures = []
@@ -720,7 +723,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
             patch("src.utils.generation_pipeline._preflight_labeling_bundles"),
             patch("src.utils.generation_pipeline._write_labeling_bundles"),
@@ -762,7 +765,7 @@ class OrchestrationTests(unittest.TestCase):
                     "src.utils.generation_pipeline.derive_output_paths",
                     return_value=(Path("out.rm"),),
                 ),
-                patch("scripts.generate_rm.compile_dfas", return_value=()),
+                patch("scripts.generate_rm.translate_formulas", return_value=()),
                 patch("scripts.generate_rm.build_compilation_result", return_value=result()),
                 self.assertRaisesRegex(RuntimeError, "descriptions stage"),
             ):
@@ -800,7 +803,7 @@ class OrchestrationTests(unittest.TestCase):
                     "src.utils.generation_pipeline.derive_output_paths", return_value=(output_path,)
                 ),
                 patch("src.utils.generation_pipeline.save_results", self.saved),
-                patch("scripts.generate_rm.compile_dfas", return_value=()),
+                patch("scripts.generate_rm.translate_formulas", return_value=()),
                 patch("scripts.generate_rm.build_compilation_result", build),
             )
             completion = []
@@ -938,7 +941,7 @@ class OrchestrationTests(unittest.TestCase):
                         return_value=(output_path,),
                     ),
                     patch("src.utils.generation_pipeline.save_results", self.saved),
-                    patch("scripts.generate_rm.compile_dfas", return_value=()),
+                    patch("scripts.generate_rm.translate_formulas", return_value=()),
                     patch("scripts.generate_rm.build_compilation_result", return_value=result()),
                 )
                 with ExitStack() as stack:
@@ -1033,7 +1036,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", side_effect=compiled),
         ):
             self.assertTrue(
@@ -1062,7 +1065,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", side_effect=compiled),
             patch("src.utils.generation_pipeline._preflight_labeling_bundles"),
             patch(
@@ -1097,7 +1100,7 @@ class OrchestrationTests(unittest.TestCase):
                 "src.utils.generation_pipeline.derive_output_paths", return_value=(Path("out.rm"),)
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(generate_rm(CONFIG, hooks=GenerationHooks(artifact=artifacts.append)))
@@ -1127,7 +1130,7 @@ class OrchestrationTests(unittest.TestCase):
                 return_value=(Path("one.rm"), Path("two.rm")),
             ),
             patch("src.utils.generation_pipeline.save_results", self.saved),
-            patch("scripts.generate_rm.compile_dfas", return_value=()),
+            patch("scripts.generate_rm.translate_formulas", return_value=()),
             patch("scripts.generate_rm.build_compilation_result", return_value=result()),
         ):
             self.assertTrue(generate_rm(CONFIG))

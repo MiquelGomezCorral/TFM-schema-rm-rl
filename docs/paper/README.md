@@ -73,7 +73,7 @@ It prints one line per RM and ends with `25/25 RMs match the expected merge`; it
 the three drawings per RM into `<output dir>`.
 
 **Code.** Commit `9b793a8` (`feat(compiler): drop the duplicate start state`),
-`_drop_pre_step_start` in `app/src/compiler/reward_layer.py`; the design is in
+`_merge_start_state` in `app/src/compiler/rm_refinement.py`; the design is in
 `docs/COMPILER_REWARD_DESIGN.md`. The graphs were drawn with the interactive graph and layout
 code of 2026-10-14, which was not yet committed when this copy was made; the check does not
 depend on the drawing.
@@ -130,12 +130,12 @@ and the two published sources behind the theory section.
 `RM_RL_env`:
 
 ```bash
-PYTHONPATH=app python -W ignore -m unittest tests.test_reward_layer
+PYTHONPATH=app python -W ignore -m unittest tests.test_rm_refinement
 ```
 
 **Code.** Merge commits `ddb0c82` (`merge: recurrent soft penalty and the reasoning none
 fallback`) and `0effa25` (`merge: recurrent soft rules wording`); `_rearm_violated` in
-`app/src/compiler/reward_layer.py`; the design is the "Recurrent soft rules" section of
+`app/src/compiler/rm_refinement.py`; the design is the "Recurrent soft rules" section of
 `docs/COMPILER_REWARD_DESIGN.md`.
 
 ### Clause semantics appendix (`clause-semantics/`), 2026-10-25
@@ -179,8 +179,8 @@ PYTHONPATH=app python -W ignore docs/paper/clause-semantics/check/clause_semanti
 It ends with `201 asserted counts checked, 0 differ` and
 `OK: all assertions hold; wrote traces.txt and graphs/`. No LLM call.
 
-**Code.** `build_reward_machine`, `_clause_labels` and `_rearm_violated` in
-`app/src/compiler/reward_layer.py`; the design is in `docs/COMPILER_REWARD_DESIGN.md`. Branch
+**Code.** `build_reward_machine`, `_progress_marks` and `_rearm_violated` in
+`app/src/compiler/rm_refinement.py`; the design is in `docs/COMPILER_REWARD_DESIGN.md`. Branch
 `docs/clause-semantics-appendix`, from `05f13d8`; committed as e0a054a.
 The note on which soft rules recur is in [`recurrent-soft-rules/`](recurrent-soft-rules/README.md).
 
@@ -242,13 +242,13 @@ one it replaces`. The real code is checked with
 the end-judgment lines) and the end judgment with `end_judgment_check.py` in the same folder. No LLM
 call.
 
-**Code.** Implemented in `app/src/compiler/reward_layer.py` (`_progress` and `_price_edges`) on branch
+**Code.** Implemented in `app/src/compiler/rm_refinement.py` (`_progress` and `_assign_rewards`) on branch
 `feat/rule-only-rewards`, base commit `e0a054a`; the progress change is commit `d4df200`, the cleanup
 commit `633c3cd`. The real code compiles the 20 machines to exactly the P2 texts
 (`check/real_code_check.py`). The simulation itself reproduces only on the code of `e0a054a`; the
 entry's README says how to rerun it. The end judgment is a second step on the same branch, after
 `a5ba449`: `EndJudgment` (`app/src/compiler/reward_machine.py`), the RM text parser and printer
-(`app/src/compiler/rm_format.py`), `_end_judgment` (`app/src/compiler/reward_layer.py`), the charge in
+(`app/src/compiler/rm_format.py`), `_end_judgment` (`app/src/compiler/rm_refinement.py`), the charge in
 `RewardMachineEnvironment.step` (`app/src/arm_fm/runtime.py`) and the success flag in
 `RewardMachineObservation` (`app/src/arm_fm/environments.py`). The end judgment is commit `29cf79f` on
 `feat/rule-only-rewards`.
@@ -374,7 +374,7 @@ recurrent-off log.
 **Rerun.** `ablate-rm --bundle <FARM bundle> --off <switch> --output <dir>`; the source bundle is a
 git-ignored output of the S8 run (see the README).
 
-**Code.** `RewardSwitches` in `app/src/compiler/reward_layer.py`, `app/scripts/ablate_rm.py`; commits
+**Code.** `RewardSwitches` in `app/src/compiler/rm_refinement.py`, `app/scripts/ablate_rm.py`; commits
 `a690013`, `c7140e9`, `35b7944`.
 
 ### Judge columns of the suite table (`c2-f1-judge-columns/`), 2026-11-12
@@ -1135,11 +1135,11 @@ task, clauses, size and well pay and writes `graphs/<name>.rm`; `python docs/pap
 runs_table.py` prints the served counts; `check/plan_pay.py rounds` and `levels` give the plan pay. The page's last
 section lists every command.
 
-**Code.** Commit `a727b2b`, merged as `ee9a803`: the well edge in `_price_edges` (`app/src/compiler/
-reward_layer.py`), the step-limit checks in `app/main.py` and `app/src/arm_fm/environments.py`, the no-goal rule in
+**Code.** Commit `a727b2b`, merged as `ee9a803`: the well edge in `_assign_rewards` (`app/src/compiler/
+rm_refinement.py`), the step-limit checks in `app/main.py` and `app/src/arm_fm/environments.py`, the no-goal rule in
 `app/src/benchmark/plan_check.py`, `app/scripts/ablate_rm.py`, `app/scripts/rebuild_rewards.py`,
 `experiments/benchmark/configs/ppo-shop.yaml` and `experiments/benchmark/shop/runs-levels2-5.yaml`, with
-`tests/test_reward_layer.py` and `tests/test_plan_check.py`. Records, changed in the same commit:
+`tests/test_rm_refinement.py` and `tests/test_plan_check.py`. Records, changed in the same commit:
 `docs/decisions/arm-fm/rm-execution.md`, `docs/COMPILER_REWARD_DESIGN.md` and
 `docs/decisions/generation/run-observability.md`.
 
@@ -1548,7 +1548,7 @@ docs/paper/fall-rate/check/build_page.py`, then the artifacts skill's `fill.py`.
   generator answer was refused before the critic (the only statuses are accepted and rejected), and provider retries
   were 0 on all 265. The unbuilt `shop-boil~p2` passed both stages at the first round, then failed the plan check.
 - **Paying loops.** A paying loop is a cycle among states reachable from the start before a final state whose
-  undiscounted rewards sum above zero (Bellman-Ford, the same test as `app/src/compiler/reward_layer.py:806`). FARM:
+  undiscounted rewards sum above zero (Bellman-Ford, the same test as `app/src/compiler/rm_refinement.py:846`). FARM:
   0 of 265 built machines have one; its compiler refuses them. ARM-FM: 24 of 152 do (box-carry 11, templates 8,
   complex 5). Example `box-carry/bundles/arm-fm/cx-box-carry`: `(u0, box_fell) -> u1`, then `(u1, holding_box) ->
   u0` pays +0.1, every time round.

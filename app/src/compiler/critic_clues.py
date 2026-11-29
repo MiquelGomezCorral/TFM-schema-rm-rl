@@ -4,8 +4,8 @@ Three clues, no LLM call: each clause in plain words, the hard clauses the other
 already imply, and the events every finishing run contains. They know the clauses, not the level:
 a path they show may be impossible there.
 
-Every search walks the edges of a DFA, a product of DFAs or the machine, never the event sets: a
-guard becomes cubes (the events it needs and the events it rules out, as bit masks over the sorted
+Every search walks the edges of a DFA, an intersection of DFAs or the machine, never the event sets:
+a guard becomes cubes (the events it needs and the events it rules out, as bit masks over the sorted
 propositions), and an edge is taken with its cheapest event set, the one holding exactly the
 events it needs. That finds what a search over every event set finds, in the same order, without
 the 2^n event sets per state.
@@ -16,9 +16,9 @@ from collections.abc import Callable, Iterable, Sequence
 
 from src.config import PriorityLevel
 
-from .pipeline import ClauseProposal
-from .reward_layer import ClauseState, clause_labels
+from .pipeline import FormulaClause
 from .reward_machine import RewardMachineStructure, parse_boolean_guard
+from .rm_refinement import ProgressMark, progress_marks
 
 PLAIN = {
     "Existence": "{0} happens at least once",
@@ -101,16 +101,16 @@ class _Guards:
 
 
 class _Dfa:
-    """One clause DFA with its guards read and each state labeled."""
+    """One clause DFA with its guards read and each state's progress mark."""
 
     def __init__(self, dfa: dict, guards: _Guards):
         self.initial = dfa["initial_state"]
-        self.labels = clause_labels(dfa)
+        self.marks = progress_marks(dfa)
         self.edges = guards.table(
             (source, guard, destination)
             for (source, guard), destination in dfa["transitions"].items()
         )
-        # The empty trace is no run: the start takes the label of the state after one empty step.
+        # The empty trace is no run: the start takes the mark of the state after one empty step.
         quiet = next(
             (end for needed, _, end in self.edges.get(self.initial, ()) if not needed), None
         )
@@ -125,10 +125,10 @@ class _Dfa:
         ):
             raise ValueError("a DFA whose start state is entered again")
         self.quiet = quiet
-        self.start_label = self.labels[quiet]
+        self.start_mark = self.marks[quiet]
 
-    def label(self, state: str) -> ClauseState:
-        return self.start_label if state == self.initial else self.labels[state]
+    def mark(self, state: str) -> ProgressMark:
+        return self.start_mark if state == self.initial else self.marks[state]
 
 
 # ======================================================================================
@@ -180,7 +180,7 @@ def _walk(edges: Edges, start: str | int, goal: Callable) -> list[int] | None:
 # ======================================================================================
 
 
-def _name(clause: ClauseProposal) -> str:
+def _name(clause: FormulaClause) -> str:
     return f"{clause.pattern}({', '.join(clause.propositions)})"
 
 
@@ -195,17 +195,17 @@ def _path_text(path: Sequence[int], alphabet: Sequence[str]) -> str:
     )
 
 
-def _plain_line(number: int, clause: ClauseProposal, dfa: _Dfa, alphabet: Sequence[str]) -> str:
-    def reach(start: str, label: ClauseState):
-        return _walk(dfa.edges, start, lambda state: dfa.label(state) is label)
+def _plain_line(number: int, clause: FormulaClause, dfa: _Dfa, alphabet: Sequence[str]) -> str:
+    def reach(start: str, mark: ProgressMark):
+        return _walk(dfa.edges, start, lambda state: dfa.mark(state) is mark)
 
-    broken = reach(dfa.initial, ClauseState.VIOLATED)
+    broken = reach(dfa.initial, ProgressMark.VIOLATED)
     if broken:
         how = f"broken for good by: {_path_text(broken, alphabet)}"
-    elif dfa.start_label is ClauseState.PENDING:
+    elif dfa.start_mark is ProgressMark.PENDING:
         how = "owed from the start until it is met"
     else:
-        owed = reach(dfa.quiet, ClauseState.PENDING)
+        owed = reach(dfa.quiet, ProgressMark.PENDING)
         how = f"owed after: {_path_text(owed, alphabet)}" if owed else "never owed"
 
     soft = clause.priority is not PriorityLevel.HARD
@@ -223,7 +223,7 @@ def _plain_line(number: int, clause: ClauseProposal, dfa: _Dfa, alphabet: Sequen
 
 
 def _successors(automata: Sequence[_Dfa], state: tuple[str, ...]) -> set[tuple[str, ...]]:
-    """The product states one event set leads to: one edge of each DFA, all holding at once."""
+    """The intersection states one event set leads to: one edge of each DFA, all holding at once."""
     found = set()
 
     def extend(clause: int, needed: int, ruled_out: int, ends: tuple[str, ...]) -> None:
@@ -244,7 +244,7 @@ def _successors(automata: Sequence[_Dfa], state: tuple[str, ...]) -> set[tuple[s
 
 
 def _unmet_sets(automata: Sequence[_Dfa], bits: Sequence[int], need_none: bool) -> set[int]:
-    """Which clauses are unsatisfied, in each state of their product reached after a step.
+    """Which clauses are unsatisfied, in each state of their intersection reached after a step.
 
     Each set is a bit mask; ``bits`` gives each DFA's bit. The start only counts as a state
     reached when it is its own successor. Stops early once every mask with one clause unsatisfied
@@ -252,7 +252,7 @@ def _unmet_sets(automata: Sequence[_Dfa], bits: Sequence[int], need_none: bool) 
     new.
     """
     unmet = [
-        {state: 0 if dfa.label(state) is ClauseState.SATISFIED else bit for state in dfa.labels}
+        {state: 0 if dfa.mark(state) is ProgressMark.SATISFIED else bit for state in dfa.marks}
         for dfa, bit in zip(automata, bits, strict=True)
     ]
     wanted = {*bits, *([0] if need_none else [])}
@@ -276,7 +276,7 @@ def _unmet_sets(automata: Sequence[_Dfa], bits: Sequence[int], need_none: bool) 
     return masks
 
 
-def _groups(clauses: Sequence[ClauseProposal], hard: Sequence[int]) -> list[list[int]]:
+def _groups(clauses: Sequence[FormulaClause], hard: Sequence[int]) -> list[list[int]]:
     """Split the hard clauses (as positions in ``hard``) into groups that share no proposition."""
     groups: list[tuple[set[str], list[int]]] = []
     for position, index in enumerate(hard):
@@ -330,13 +330,13 @@ def _waits(dfa: _Dfa) -> bool:
 
 
 def _redundant_lines(
-    clauses: Sequence[ClauseProposal], automata: Sequence[_Dfa], hard: Sequence[int]
+    clauses: Sequence[FormulaClause], automata: Sequence[_Dfa], hard: Sequence[int]
 ) -> list[str]:
     """Name each hard clause the other hard clauses already imply, or say there is none.
 
-    A clause is implied when no state of the hard clauses' product, reached after at least one
+    A clause is implied when no state of the hard clauses' intersection, reached after at least one
     step, has every other kept hard clause satisfied and this one not. Hard clauses that share no
-    proposition (directly or through others) are searched as separate smaller products. That is
+    proposition (directly or through others) are searched as separate smaller intersections. That is
     exact when every DFA ``_waits``: a group then reaches each of its states on every later step
     too, so the states of any two groups meet on one step. If one does not, all the hard clauses
     form one group.
@@ -416,14 +416,14 @@ def _forced_line(machine: RewardMachineStructure, guards: _Guards) -> str | None
 
 
 def critic_clues(
-    clauses: Sequence[ClauseProposal],
+    clauses: Sequence[FormulaClause],
     dfas: Sequence[dict],
     reward_machine: RewardMachineStructure,
 ) -> str:
     """Write the clue block for one candidate, or "" when there is none to give.
 
     Args:
-        clauses (Sequence[ClauseProposal]): The candidate's clauses, in proposal order.
+        clauses (Sequence[FormulaClause]): The candidate's clauses, in the Generator's order.
         dfas (Sequence[dict]): One compiled DFA per clause, in the same order.
         reward_machine (RewardMachineStructure): The machine those clauses compiled to.
 

@@ -22,7 +22,7 @@ from scripts.ablate_rm import _build, _recorded_switches, _stored_task
 from src.arm_fm import load_bundle
 from src.benchmark import load_cards
 from src.benchmark.plan_check import check_card_plans
-from src.compiler import compile_dfas, serialize_paper_reward_machine
+from src.compiler import serialize_paper_reward_machine, translate_formulas
 from src.config import Configuration
 
 ENTRY = Path(__file__).resolve().parent.parent
@@ -38,7 +38,7 @@ def main() -> None:
     lines = [f"bundle {BUNDLE}: dropped {len(proposal.clauses) - len(kept)} clause(s): {DROPPED}"]
     proposal = replace(proposal, clauses=kept)
     switches = replace(_recorded_switches(bundle), reward_end_judgment=False)
-    _, machine = _build(environment, proposal, compile_dfas(proposal, config), switches)
+    _, machine = _build(environment, proposal, translate_formulas(proposal, config), switches)
     (ENTRY / "graphs" / "shop-serve-no-fall-rule.rm").write_text(
         serialize_paper_reward_machine(machine), encoding="utf-8"
     )

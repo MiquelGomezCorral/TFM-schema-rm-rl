@@ -2,7 +2,7 @@
 
 Report only: nothing here changes a machine. The walk reads the machine alone (transitions, final
 and rejecting states, end judgment), so it runs on any bundle, compiled or not. It is approximate:
-a machine cannot tell what the world forces, so every figure is what the machine allows.
+a machine cannot tell what the environment forces, so every figure is what the machine allows.
 """
 
 import itertools
@@ -13,7 +13,7 @@ from dataclasses import fields
 from typing import NamedTuple
 
 from src.compiler import PaperRewardMachine, fewest_true, parse_boolean_guard
-from src.compiler.reward_layer import RewardSwitches, discounted_steps
+from src.compiler.rm_refinement import RewardSwitches, discounted_steps
 from src.config import Configuration
 
 from .artifacts import ArtifactBundle
@@ -37,8 +37,8 @@ class PayOrder(NamedTuple):
 
     ``pay`` maps an ending of ``ENDINGS`` to its return, or None when the machine has no such
     ending. ``broken`` is the first pair of present endings, better first, that the machine does
-    not pay in that order. ``stall`` is what the promise cost charges over the step limit while a
-    hard promise stays open (None without it); it is no ending and takes no part in the order.
+    not pay in that order. ``stall`` is what the promise cost adds up to over the step limit while
+    a hard promise stays open (None without it); it is no ending and takes no part in the order.
     ``skipped`` is the pair left unchecked because the machine has no goal (None otherwise).
     """
 
@@ -69,8 +69,8 @@ def record_pay_order(bundle: ArtifactBundle) -> dict:
     """Check the pay order of a bundle just built and record it in its manifest; report only.
 
     The gamma, step limit and soft breaks per step are the ones the manifest records (the
-    reward switches the machine was priced with). ``effective_settings["pay_order"]`` keeps
-    ``ok``, the mildest hard break charge and the summary line, and is returned. ``ok`` is None
+    reward switches the machine was built with). ``effective_settings["pay_order"]`` keeps
+    ``ok``, the mildest hard break price and the summary line, and is returned. ``ok`` is None
     when the check did not run: with no step limit it would judge a horizon that is not the
     run's, and an error in it must not lose a bundle that cost model calls; the summary says
     which.
@@ -101,10 +101,10 @@ def has_soft_rules(bundle: ArtifactBundle) -> bool:
 
 
 def ceiling_priced(bundle: ArtifactBundle) -> bool:
-    """Whether the hard break charge is the ceiling, so it depends on gamma, step limit and breaks.
+    """Whether the hard break price is the ceiling, so it depends on gamma, step limit and breaks.
 
     Only a bundle made with ``hard_ceiling`` and with repeating soft breaks is (its manifest records
-    the values it assumed); the others pay the flat well charge whatever the run's values are. A
+    the values it assumed); the others pay the flat well price whatever the run's values are. A
     manifest that records no ``hard_ceiling`` predates it.
     """
     recorded = bundle.manifest.effective_settings
@@ -124,7 +124,7 @@ def pay_order_of(
 ) -> PayOrder:
     """``pay_order`` of a bundle's machine, with the promise cost and the soft rules from its manifest.
 
-    A bundle that stores no clauses is read as having a soft rule. A step charges at most
+    A bundle that stores no clauses is read as having a soft rule. A step penalises at most
     ``soft_breaks_per_step`` soft breaks of the cost the manifest records: the assumption the
     hard ceiling makes (``CONFIG.soft_breaks_per_step``).
     """
@@ -151,19 +151,19 @@ def pay_order(
 
     ``finished``: the best path to a final state. ``started``: the best state short of the end
     that is not the start, that a path reaches without losing pay (a broken soft rule, or a
-    trigger the world fires, loses some) and that is closer to the goal: fewer propositions must
-    still come true to reach a final state than from the start (``_owed``), so a state that only
-    remembers a trigger is not started. With no goal, any such state counts (that pair is then
-    skipped). Its pay includes its end charge. ``not started``: doing nothing, no proposition
-    ever true. ``soft break``: the worst pay the machine can charge on a step that does not end
+    trigger the environment fires, loses some) and that is closer to the goal: fewer propositions
+    must still come true to reach a final state than from the start (``_owed``), so a state that
+    only remembers a trigger is not started. With no goal, any such state counts (that pair is then
+    skipped). Its pay includes its end penalty. ``not started``: doing nothing, no proposition
+    ever true. ``soft break``: the worst pay the machine can give on a step that does not end
     the episode, on every step when a loop pays it. ``hard break``: the mildest edge into a
-    rejecting state. The end charge is the end judgment's, paid on the last step; the flat
+    rejecting state. The end penalty is the end judgment's, paid on the last step; the flat
     time-limit penalty is left out: every episode that times out pays it, discounted to almost
-    nothing. With ``promise_cost`` (the machine charges it) a pay of exactly the promise cost is
+    nothing. With ``promise_cost`` (the machine has it) a pay of exactly the promise cost is
     the ``stall``, not a soft break: the machine alone cannot tell them apart, so a break that
     costs the same as the promise cost reads as a stall. ``soft_step_cap`` is the most a step
-    can charge for soft breaks (the soft breaks per step assumed, times the break cost): a step
-    or a loop the machine would charge more for reads as this much. A task without soft rules
+    can penalise soft breaks (the soft breaks per step assumed, times the break cost): a step
+    or a loop the machine would penalise more reads as this much. A task without soft rules
     has a cap of 0, so no soft break: a negative edge is then a step back from progress.
     """
     steps = step_limit or 1
@@ -178,13 +178,13 @@ def pay_order(
     judgment = machine.judgment
     tail = gamma ** (steps - 1)
 
-    def end_charge(state: str) -> float:
-        return tail * judgment.end_charge(state) if judgment else 0.0
+    def end_penalty(state: str) -> float:
+        return tail * judgment.end_penalty(state) if judgment else 0.0
 
     owed = _owed(machine)
     start_owed = owed.get(machine.initial_state, math.inf)
     started = [
-        best[state] + end_charge(state)
+        best[state] + end_penalty(state)
         for state in best
         if state != machine.initial_state
         and state not in ends
@@ -193,7 +193,7 @@ def pay_order(
     ]
     idle, idling_in = _idle_run(machine, steps, gamma)
     if idling_in is not None:
-        idle += end_charge(idling_in)
+        idle += end_penalty(idling_in)
 
     open_edges = [edge for edge in walkable if edge[0] in best and edge[1] not in ends]
     loop = _worst_cycle_mean([state for state in best if state not in ends], open_edges)
@@ -237,7 +237,7 @@ def pay_order(
 def _best_returns(edges: Sequence[_Edge], source: str) -> dict[str, float]:
     """The largest return of any path from ``source`` to each state it reaches.
 
-    Loops pay 0 or less on a compiled machine (``_has_positive_cycle``), so the rounds end within
+    Loops pay 0 or less on a compiled machine (``_has_rewarding_loop``), so the rounds end within
     one per state; the round count bounds a machine that does not keep that.
     """
     best = {source: 0.0}

@@ -104,7 +104,7 @@ class TraceJudging(unittest.TestCase):
         self.assertEqual(judged.failed(), [1, 2])
 
     def test_every_soft_break_counts_not_only_the_first(self) -> None:
-        # (template, a, b, breaks): counted as the machine charges them (user, 2026-11-21): the
+        # (template, a, b, breaks): counted as the machine penalises them (user, 2026-11-21): the
         # rule starts again on the step after a break, so labels held true break it every step.
         rows = (
             ("Absence", "0110", "", 2),

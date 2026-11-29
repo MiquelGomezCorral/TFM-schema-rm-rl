@@ -22,8 +22,8 @@ ARM-FM baseline that FARM is compared with, and the code to train agents with ei
 | --- | --- | --- |
 | 1 | The **generator** splits the task into **clauses**: a template, the propositions it applies to, and a hard or soft priority. Each clause becomes an LTLf formula. | A language model and the templates of IBM nl2ltl |
 | 2 | Each formula is compiled into an automaton (DFA). | MONA, called by FL-AT |
-| 3 | The automata are joined into one. | FL-AT |
-| 4 | The post-process sets the final states, simplifies the automaton and assigns the rewards. | This repository |
+| 3 | The automata are intersected into one. | FL-AT |
+| 4 | RM refinement sets the final states, simplifies the automaton and assigns the rewards. | This repository |
 | 5 | The **critic** checks the RM against the task. If it rejects it, the generator tries again. | A second language model |
 
 Steps 2 to 4 call no language model. More detail: [readme/pipeline.md](readme/pipeline.md).

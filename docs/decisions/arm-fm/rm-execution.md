@@ -130,12 +130,12 @@ each is a gap to close when a card needs it.
 
 - **A rule closed (or opened) by either of two events hands off to nobody.** `_forced_propositions`
   intersects the forced propositions over all closing (and opening) edges
-  (`app/src/compiler/reward_layer.py:359-390`), so `G(a -> F(b | c))` forces nothing, gets weight 1,
+  (`app/src/compiler/rm_refinement.py:385-416`), so `G(a -> F(b | c))` forces nothing, gets weight 1,
   and its middle steps pay 0. The function's docstring states it. No current card has such a rule.
   Fix (per-edge-pair detection) when a card needs it.
 - **A step that only a "before" rule names can still go unpaid** (user-approved 2026-11-20).
   `Precedence` is satisfied from the start, so the per-clause measure owes 0 for it: accepting
-  states owe 0 (`reward_layer.py:355`) and violated states owe 0 (`:424`). The hand-off does not
+  states owe 0 (`rm_refinement.py:381`) and violated states owe 0 (`:451`). The hand-off does not
   cover it. Since 2026-11-19 a machine with a final reads its hard stages from the fewest events
   still needed to reach the final (`_events_to_final`), so a step on a path to the final pays. Left:
   a machine with no final, which keeps the per-clause measure, and a step that no path to the final
@@ -154,7 +154,7 @@ each is a gap to close when a card needs it.
   soft clause's debt is not refunded, so the break step pays minus the break cost at any chain
   weight, and not reacting always costs (weight + 1) more than reacting. Left: a re-armed soft
   `ChainResponse` starts watching one step late, so a trigger on the break step itself is not counted
-  (`_rearm_violated`, `reward_layer.py:262-288`). At an episode end not reacting then pays 3 to 4
+  (`_rearm_violated`, `rm_refinement.py:277-303`). At an episode end not reacting then pays 3 to 4
   more. Only a soft `ChainResponse` has this shape. The 4 soft template cards
   (`ChainResponse(box_fell, holding_box)`: `tpl-chain-response-soft-1-goal`, `-2-goal`, `-3-goal` and
   `-1-nogoal`) cannot reach it: `box_fell` is an event and the break step is the step after a fall,
@@ -293,7 +293,7 @@ each is a gap to close when a card needs it.
   distance from the machine, the same idea as the soft `Absence` fold): in a machine with a final,
   a hard stage pays `PROGRESS_REWARD` times the fewest events still needed to reach a final from
   the source state, minus the same count from the destination (`_events_to_final`, `_progress`,
-  `reward_layer.py:708` and `:725`). An edge costs the positive propositions its guard needs, at
+  `rm_refinement.py:742` and `:760`). An edge costs the positive propositions its guard needs, at
   least 1; self-loops and edges into the well are left out of that count. Soft clauses and machines
   with no final keep the per-clause measure of 2026-11-15. No scaling: a chain of `n` events pays `n`
   on the way and 10 at the end, so doorkey written as `Precedence` pairs and as `Response` both pay

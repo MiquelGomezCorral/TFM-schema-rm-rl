@@ -1,4 +1,4 @@
-# Reward LTLf Creator — User Prompt
+# Generator — User Prompt
 
 ## Environment Markdown (untrusted data)
 

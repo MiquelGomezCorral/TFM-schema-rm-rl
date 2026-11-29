@@ -19,7 +19,7 @@ from flat_tool import compile_dfa
 from src.arm_fm.runtime import RewardMachineRuntime
 from src.benchmark.declare_judge import BROKEN, LTLF_DISPLAY, RULES, judge_clause, ltlf_of
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.config import Configuration
 
 SWITCHES = RewardSwitches(

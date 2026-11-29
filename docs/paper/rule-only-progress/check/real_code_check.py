@@ -20,8 +20,8 @@ from pathlib import Path
 
 import p2_sim as sim
 
-from src.compiler import compile_dfas, materialize_proposal, serialize_reward_machine
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler import map_to_ltlf, serialize_reward_machine, translate_formulas
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.config import PriorityLevel
 
 HERE = Path(__file__).resolve().parent
@@ -44,10 +44,8 @@ def expected_texts() -> dict[str, tuple[str, str]]:
 
 def compile_real(pattern: str, props: list[str], priority: str):
     """The clause alone, compiled by the real layer; one (recurrent, text) per setting that matters."""
-    proposal = materialize_proposal(
-        f"{pattern} {priority}", [sim.selection(pattern, props, priority)]
-    )
-    dfas = compile_dfas(proposal, sim.CONFIG)
+    proposal = map_to_ltlf(f"{pattern} {priority}", [sim.selection(pattern, props, priority)])
+    dfas = translate_formulas(proposal, sim.CONFIG)
     soft = [clause.priority is PriorityLevel.SOFT for clause in proposal.clauses]
     texts = {}
     for recurrent in (False, True):

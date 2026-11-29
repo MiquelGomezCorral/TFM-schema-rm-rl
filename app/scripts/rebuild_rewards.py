@@ -1,6 +1,6 @@
-"""Rebuild a compiler bundle's Reward Machine rewards with the current reward layer.
+"""Rebuild a compiler bundle's Reward Machine rewards with the current RM refinement.
 
-No model call. Use it after a change to how the reward layer prices edges, to try a soft-break
+No model call. Use it after a change to how RM refinement rewards edges, to try a soft-break
 cost, or to turn the promise cost on. The result goes to a new bundle folder; the source is never
 written.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from src.arm_fm import ArtifactBundle, configured_step_limit, load_bundle
 from src.arm_fm.pay_order import record_pay_order
-from src.compiler import PaperRewardMachine, RewardSwitches, compile_dfas
+from src.compiler import PaperRewardMachine, RewardSwitches, translate_formulas
 from src.config import Configuration
 from src.utils import preflight_paths, print_warning
 
@@ -72,12 +72,12 @@ def rebuild_rewards(
     """Write ``destination``: ``CONFIG.bundle`` with today's rewards for its stored clauses.
 
     The machine is rebuilt from the clauses and the reward switches the bundle records (clause,
-    LTLf, MONA, reward layer); ``CONFIG.reward_promise_cost`` turns the promise cost on and
-    ``CONFIG.recurrent_soft_penalty`` False charges each soft rule once. The pricing keeps what
+    LTLf, MONA, RM refinement); ``CONFIG.reward_promise_cost`` turns the promise cost on and
+    ``CONFIG.recurrent_soft_penalty`` False penalises each soft rule once. The pricing keeps what
     the bundle records unless ``given`` has another (``rebuild_switches``): ``gamma``,
     ``soft_breaks_per_step`` (the soft breaks per step the ceiling assumes), ``soft_break_cost``
     and ``hard_ceiling``, which prices the hard break above the discounted soft ceiling (see
-    ``hard_break_charge``) over the level's step limit: ``CONFIG.step_limit``, else the limit of
+    ``hard_break_price``) over the level's step limit: ``CONFIG.step_limit``, else the limit of
     the level ``CONFIG.gym_id`` and ``CONFIG.env_kwargs`` make, else the bundle's recorded one.
     An omitted option is None or absent in ``given`` (``CONFIG`` cannot say "omitted"). To rebuild
     a bundle made with the old defaults to today's, give ``--soft-break-cost`` and
@@ -87,7 +87,7 @@ def rebuild_rewards(
     Absence would now fold). The manifest records every setting. Only the rewards (and the numbers
     of the end judgment) may differ from the stored machine: the states, guards that move, and
     the states the end judgment covers must match, so the labeling, state descriptions and
-    embeddings stay valid and are copied as they are, unless the soft rules are charged once:
+    embeddings stay valid and are copied as they are, unless the soft rules are penalised once:
     that moves the way out of a broken-rule state, so the copy drops them (see below). In the
     copy only ``reward_machine.txt`` and
     the manifest change: the attempts and raw responses keep what the model wrote, and the critic
@@ -110,8 +110,8 @@ def rebuild_rewards(
         print_warning(f"rebuild-rewards: {error}")
         return False
 
-    environment, proposal = _stored_task(CONFIG, bundle)
-    dfas = compile_dfas(proposal, CONFIG)
+    environment, task_clauses = _stored_task(CONFIG, bundle)
+    dfas = translate_formulas(task_clauses, CONFIG)
     recorded = _recorded_switches(bundle)
     switches, origin = rebuild_switches(CONFIG, bundle, given or {})
     print(
@@ -127,11 +127,11 @@ def rebuild_rewards(
             "pass --gym-id or --step-limit, or --no-hard-ceiling without the promise cost"
         )
         return False
-    result, machine = _build(environment, proposal, dfas, switches)
+    result, machine = _build(environment, task_clauses, dfas, switches)
 
-    # Charging each soft rule once ends the way back out of a broken-rule state, so it may change
+    # Penalising each soft rule once ends the way back out of a broken-rule state, so it may change
     # where moves lead; the states, and so the labeling, stay unless the bundle folds a soft Absence
-    # (the fold needs the recurrent penalty, so charging once brings the broken state back).
+    # (the fold needs the recurrent penalty, so penalising once brings the broken state back).
     moved = switches.recurrent_soft_penalty != recorded.recurrent_soft_penalty
     if _frame(machine, moves=not moved) != _frame(bundle.reward_machine, moves=not moved):
         reason = (
@@ -161,7 +161,7 @@ def rebuild_rewards(
         bundle.state_descriptions, bundle.embeddings = {}, {}
         bundle.manifest.stage_status.update(descriptions="pending", embeddings="pending")
         print_warning(
-            "rebuild-rewards: the soft rules are now charged once: the state descriptions and "
+            "rebuild-rewards: the soft rules are now penalised once: the state descriptions and "
             "embeddings are dropped from the copy; train it with rm_state_encoding: one_hot"
         )
     bundle.reward_machine = machine
@@ -181,7 +181,7 @@ def _frame(machine: PaperRewardMachine, moves: bool = True) -> tuple:
     """What a reward rebuild keeps: states, finals, end judgment and every transition that moves.
 
     A loop that stays put is left out: the promise cost makes the idle loops of a state with a
-    promise open into priced transitions, and a loop with no reward is the same as none. The end
+    promise open into penalised transitions, and a loop with no reward is the same as none. The end
     judgment is kept as the states it covers: its counts and failed rewards are pay. Without
     ``moves`` the transitions are left out too.
     """

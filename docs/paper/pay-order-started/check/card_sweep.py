@@ -23,7 +23,7 @@ from src.benchmark.declare_judge import judge_trace
 from src.benchmark.plans import run_plan
 from src.compiler import parse_paper_reward_machine, serialize_reward_machine
 from src.compiler.ltlf import to_flat_syntax
-from src.compiler.reward_layer import RewardSwitches, build_reward_machine
+from src.compiler.rm_refinement import RewardSwitches, build_reward_machine
 from src.config import Configuration
 from src.engines.structured import SUPPORTED_TEMPLATES
 

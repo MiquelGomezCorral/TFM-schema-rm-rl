@@ -39,13 +39,13 @@ from src.arm_fm.generation import StageAttempt, failed_compiler_bundle, record_b
 from src.benchmark.labeling_repair import status_path
 from src.benchmark.traces import write_json
 from src.compiler import (
-    ClauseProposal,
     CompilationResult,
-    Proposal,
+    FormulaClause,
     RewardSwitches,
+    TaskClauses,
     build_compilation_result,
-    compile_dfas,
     compiler_machine_to_paper,
+    translate_formulas,
 )
 from src.config import Configuration, PriorityLevel
 from src.models import EnvironmentDescription
@@ -104,7 +104,7 @@ def restore_farm(bundles: Path, only: Sequence[str]) -> bool:
 def parse_log(text: str) -> dict:
     """The last critic-accepted machine of a log, with what followed it.
 
-    Keys: ``proposal`` (the validated clauses), ``machine`` (the accepted RM text),
+    Keys: ``clauses`` (the validated clauses), ``machine`` (the accepted RM text),
     ``descriptions`` (state -> text, or None), ``stage`` (the stage that failed after the
     acceptance), ``detail`` (its failure text) and ``run_log``.
 
@@ -118,18 +118,18 @@ def parse_log(text: str) -> dict:
         for index, (start, _) in enumerate(entries)
     ]
     accepted: dict | None = None
-    proposal = machine = None
+    clauses = machine = None
     for message in messages:
         head, _, body = message.partition("\n")
         if head == "Validated proposal:":
-            proposal = json.loads(body)
+            clauses = json.loads(body)
         elif head == "Serialized Reward Machine:":
             lines = body.split("\n")
             machine = "\n".join(lines[: lines.index("") if "" in lines else len(lines)]) + "\n"
         elif head == "Critic verdict:":
-            if ast.literal_eval(body).get("accepted") is True and proposal and machine:
+            if ast.literal_eval(body).get("accepted") is True and clauses and machine:
                 accepted = {
-                    "proposal": proposal,
+                    "clauses": clauses,
                     "machine": machine,
                     "descriptions": None,
                     "stage": None,
@@ -225,20 +225,20 @@ def _rebuild_machine(old: ArtifactBundle, found: dict) -> CompilationResult:
         old.manifest.inputs["environment_markdown"], old.manifest.environment
     )
     clauses = tuple(
-        ClauseProposal(
+        FormulaClause(
             item["normalized_clause"],
             item["pattern"],
             tuple(item["propositions"]),
             PriorityLevel(item["priority"]),
             ltlf_of(item["pattern"], item["propositions"]),
         )
-        for item in found["proposal"]
+        for item in found["clauses"]
     )
-    proposal = Proposal(task=old.manifest.task.strip(), clauses=clauses)
+    task_clauses = TaskClauses(task=old.manifest.task.strip(), clauses=clauses)
     result = build_compilation_result(
         environment,
-        proposal,
-        compile_dfas(proposal, Configuration()),
+        task_clauses,
+        translate_formulas(task_clauses, Configuration()),
         RewardSwitches(**LOGGED_PRICING),
     )
     if result.text != found["machine"]:
