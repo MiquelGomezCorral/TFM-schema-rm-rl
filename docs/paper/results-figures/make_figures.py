@@ -140,7 +140,7 @@ def build_fig_built():
         built = c["asked"] - c["not built"]
         low, high = b.wilson_ci(built, c["asked"])
         further = built - c["first"]
-        detail = f"{c['rejected']} after a critic rejection, {c['invalid']} after an invalid output"
+        detail = f"{c['rejected']} after a Critic rejection, {c['invalid']} after an invalid output"
         rows[arm] = {
             "asked": c["asked"],
             "first": c["first"],
