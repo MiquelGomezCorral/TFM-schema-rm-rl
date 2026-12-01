@@ -913,36 +913,44 @@ The three tasks of the running examples contain seven clauses in total but use o
 
 \subsection{Step 2.2 · DFA preparation}
 \label{sec:marking}
-Step~2.2 takes the DFAs one at a time, before they are intersected, and applies three operations: DFA simplification, progress marking and edge insertion (Figure~\ref{fig:step2}). 
+Step~2.2 processes the DFAs individually, prior to their intersection, and applies three operations: DFA simplification, progress marking, and edge insertion (Figure~\ref{fig:step2}). 
 
-\paragraph{DFA simplification}\label{sec:dfa-simplification} A \textbf{rule} is a clause that only limits what may happen, such as the \soft{Absence} of the \runex{careful key}, which asks the agent not to lose the key. A \textbf{goal} is a clause that asks for something to happen, such as the \hard{Existence} of the same task, which asks the agent to reach the goal (Section~\ref{sec:goals-rules}). MONA gives the DFA of a rule a start state that exists only for the moment \textbf{before the first step}. This state does little work: it moves exactly like the state it reaches on a step in which nothing happens (its \textbf{idle successor}), so it only makes the final RM bigger. In the \soft{Absence} of Figure~\ref{fig:run-dfas} that state is S1, and S2 is its idle successor, see how both behave the same way on every input. We merge the two only when these hold: 
+\paragraph{DFA simplification.}\label{sec:dfa-simplification} A \textbf{rule} is a clause that only restricts what may happen, such as the \soft{Absence} clause in the \runex{careful key}, which requires the agent not to lose the key. A \textbf{goal} is a clause that requires something to happen, such as the \hard{Existence} clause in the same task, which requires the agent to reach the goal (Section~\ref{sec:goals-rules}). 
+
+MONA gives the DFA of a rule an start state that is used only \textbf{before the first step}. This state does little work: it transitions exactly like the state it reaches on a step in which nothing happens (its \textbf{idle successor}), so it only makes the final RM bigger \textcolor{red}{NO ENTIENDO MUY BIEN LA FRASE ANTERIOR ... TE PONGO AQUÍ UNA ALTERNATIVA A VER SI ES LO QUE QUIERES DECIR "MONA gives the DFA of a rule a start state that is used only before the first step. This state does little work: it transitions exactly like its \textbf{idle successor}, the state reached after a step in which nothing happens. Consequently, the initial state only increases the size of the final RM."}. In the \soft{Absence} clause of Figure~\ref{fig:run-dfas}, the initial state is S1, and S2 is its idle successor; we can observe that both states exhibit the same behavior for every input. We therefore merge the two states only when the following conditions hold: 
 \begin{itemize}
-    \item no edge comes back to the start state,
-    \item the idle successor is a state in which the rule is not broken, 
-    \item and both states move to the same state on every input. Otherwise the DFA stays as MONA made it, as happens with a goal such as \tmpl{Existence}, whose start is the state that waits for its event.
+    \item no edge returns to the start state,
+    \item the idle successor is a state in which the rule is not violated, and
+    \item both states transition to the same state for every input. 
 \end{itemize}
 
-\paragraph{Progress marking} Here we add a small tag on the states to improve later processing. The idea is to identify reliably on which points of the automatons, the agent has work to do or if it has completed the full task. For doing so, we tag each state with one of three labels:
+Otherwise, the DFA remains as constructed by MONA, as in the case of a goal such as \tmpl{Existence}, whose start state waits for its event.
+
+\paragraph{Progress marking.} We add a small tag to the states to facilitate later processing. The idea is to reliably identify the points in the automaton at which the agent must take action, or at which it has completed the full task. To this end, we tag each state with one of three labels:
 \begin{itemize}
-    \item \textbf{satisfied (\mks)} when the DFA accepts there, 
+    \item \textbf{satisfied (\mks)} when the DFA accepts there,   \textcolor{red}{accepts there??? qué es there???}
     \item \textbf{pending (\mkp)} when it does not accept yet but can still reach an accepting state, 
-    \item \textbf{violated (\mkv)} when it can no longer reach one. 
+    \item \textbf{violated (\mkv)} when it can no longer reach one. \textcolor{red}{one?? qué es one??}
 \end{itemize}
 
-\paragraph{Edge insertion}\label{sec:recurrent} An $\text{LTL}_f$ formula gives one verdict per trace, so a broken soft rule would be penalised \textbf{only once} per episode however often it is broken again. FARM therefore \textbf{re-arms} every soft rule whose DFA has a violated state, which is the case for \tmpl{Absence}, \tmpl{Precedence}, \tmpl{ChainResponse} and \tmpl{NotCoExistence}:
+\textcolor{red}{qué es s, p o v??? es un estado???}
 
-\keyidea{The violated state of its DFA drops its own edges and takes those of the start, so the rule watches for the next break, and every new break is penalised again.}
+\paragraph{Edge insertion.}\label{sec:recurrent} An $\text{LTL}_f$ formula yields a single verdict for an entire trace. Consequently, a violated soft rule is penalised only once per episode, regardless of how many times it is subsequently violated. FARM therefore \textbf{re-arms} every soft rule whose DFA contains a violated state, which is the case for \tmpl{Absence}, \tmpl{Precedence}, \tmpl{ChainResponse} and \tmpl{NotCoExistence}:
 
-FARM reads all three from the DFA itself and uses no table of templates, so the affected templates are not hard-coded, and a new template would be processed by the same algorithm.
+\keyidea{The violated state of its DFA drops its own edges and takes those of the start, so the rule watches for the next break, and every new break is penalised again.} \textcolor{red}{ESTO NO SE ENTIENDE ... POR QUÉ LO PONES EN ESTE FORMATO??}
+
+FARM reads all three \textcolor{red}{three son las labels??¿} from the DFA itself and uses no table of templates, so the affected templates are not hard-coded, and a new template would be processed by the same algorithm.
+
+\textcolor{blue}{esta parte del edge insertion no se entiende}
 
 \subsubsection{Running examples: from DFAs to marked DFAs}
 \label{sec:run-marking}
-Figure~\ref{fig:run-marked} shows the two DFAs of Figure~\ref{fig:run-dfas} after the three parts of Step~2.2.
+Figure~\ref{fig:run-marked} shows the two DFAs of Figure~\ref{fig:run-dfas} after applying the three operations of Step~2.2.
 
 \begin{itemize}
-    \item \textbf{DFA simplification.} The \hard{Existence} stays as it is: its start S1 is the state that waits for the goal, and a step in which nothing happens stays in it. In the \soft{Absence}, S1 and S2 have the same two edges, so S1 is dropped and S2 becomes the start.
-    \item \textbf{Progress marking.} In the \hard{Existence}, S1 is pending (\mkp), since the agent can still reach the goal, and S2 is satisfied (\mks). In the \soft{Absence}, S2 is satisfied (\mks), since the rule is not broken there, and S3 is violated (\mkv), since no edge leaves it.
-    \item \textbf{Edge insertion.} The \hard{Existence} is hard and has no violated state, so it stays as it is. The \soft{Absence} is re-armed: S3 drops its $\top$ loop and takes the two edges of the start S2, the thick edges of the figure. A step without \texttt{key\_lost} then leads back to S2, and a step with \texttt{key\_lost} stays in S3 and counts as a new break. S3 keeps its label \mkv, because the labels are set before the edges are inserted.
+    \item \textbf{DFA simplification.} The \hard{Existence} clause remains unchanged: S1 is the state that waits for the goal, and an idle step leaves the automaton in S1. In the \soft{Absence} clause, S1 and S2 have the same two edges, so S1 is removed and S2 becomes the start state.
+    \item \textbf{Progress marking.} In the \hard{Existence} clause, S1 is pending (\mkp), since the agent can still reach the goal, whereas S2 is satisfied (\mks). In the \soft{Absence} clause, S2 is satisfied (\mks), since the rule is not violated that state, and S3 is violated (\mkv), since no edge leaves it.
+    \item \textbf{Edge insertion.} The \hard{Existence} clause is hard and has no violated state, so it remains unchanged. The \soft{Absence} clause is re-armed: S3 drops its $\top$ loop and takes the two edges of the start S2, the thick edges of the figure. A step without \texttt{key\_lost} then leads back to S2, and a step with \texttt{key\_lost} stays in S3 and counts as a new break. S3 keeps its label \mkv, because the labels are set before the edges are inserted.  \textcolor{red}{intenta explicar todo esto un poco mejor en función de como dejes la explicación del edge insertion}
 \end{itemize}
 
 \begin{figure}[H]
@@ -977,15 +985,18 @@ Figure~\ref{fig:run-marked} shows the two DFAs of Figure~\ref{fig:run-dfas} afte
 
 \subsection{Step 2.3 · Intersection of DFAs}
 \label{sec:intersection}
-Now that we made some tweaks to MONA's output automata, the combination of all clauses' automata into one follows. To do so, FL-AT implements a common DFA operation scaled to several DFAs, the \textbf{intersection} (Figure~\ref{fig:step2}). 
 
-FL-AT builds it in the same way as Camacho et al.~\cite{camacho2019ltl} do to combine several specifications (parts of the task). The automaton it returns accepts a trace only when every one of the DFAs accepts it, which is what a task made of several clauses needs. The cost is size, the intersection goes through the combinations of states of all the DFAs, so it can grow very fast as clauses are added.
+\textcolor{red}{toda esta sección de la intersection me parece demasiado detallada ... estás contando la operación standard de interesection de DFAs aplicada a múltiples DFAs ... se pierde un poco el hilo de todo esto y no queda claro si estás contando algo propio o estás simplemente describiendo la operación de intersección?? LA PARTE DEL FOLDING NO HE ENTENDIDO NADA}
 
-To picture it, imagine the DFAs running side by side. After every step of the agent, each of them is in one of its states, and a state of the intersection records where all of them are at that moment. Appendix~\ref{app:running} draws a complete intersection (Figure~\ref{fig:run-product2}).
+Having made these adjustments to MONA’s output automata, FL-AT combines the automata of all clauses into a single automaton. To do so, it applies the standard DFA \textbf{intersection} operation, generalized to multiple DFAs (Figure~\ref{fig:step2}).
 
-Now, remember that we have tagged each DFA's states with its progress on the step before the intersection (Step~2.2). This results in each state of the intersection (Step~2.3) automaton recording where every clause DFA is in regard to its progress, so it knows the label of each of its clauses. We write these labels as a tuple of their initials, one per clause and in the order of the clauses: \mkrow{\mkp, \mkv} is a state in which the first clause is pending and the second violated.
+FL-AT performs the intersection in the same way as Camacho et al.~\cite{camacho2019ltl}, who combine multiple specifications corresponding to parts of the task. The resulting automaton accepts a trace only if every constituent DFA accepts it, as required for a task composed of multiple clauses. The main cost is size: the intersection enumerates the Cartesian product of the states of all DFAs, so its state space can grow rapidly as clauses are added.
 
-\paragraph{Folding \soft{Absence}}\label{sec:fold} Step~2.3 ends with one merge. A \soft{Absence} is re-armed (Section~\ref{sec:recurrent}) and \textbf{folded} as well. Once it is re-armed, the state in which it is violated leaves exactly as the state in which it is satisfied does, so the two differ only in their label. In the intersection, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a \textbf{mark on the edge}. The clause then adds no state to the RM, and its break is a loop that pays $-1$. The fold is done on the intersection because a DFA labels its states and not its edges, so in the DFA of the clause the break would be lost. Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
+To visualize this, imagine the DFAs running side by side. After each step taken by the agent, each DFA is in one of its states, and a state of the intersection records the current state of every DFA. Appendix~\ref{app:running} presents a complete intersection (Figure~\ref{fig:run-product2}).
+
+Recall that, in Step~2.2, we tagged the states of each DFA with its progress before the intersection. Consequently, each state of the intersection automaton in Step~2.3 records the progress of every clause DFA and thus the label of each clause. We denote these labels by a tuple of initials, with one entry per clause and in the order in which the clauses appear. For example, \mkrow{\mkp, \mkv} denotes a state in which the first clause is pending and the second is violated.
+
+\paragraph{Folding \soft{Absence}.}\label{sec:fold} Step~2.3 ends with one merge. A \soft{Absence} clause is re-armed (Section~\ref{sec:recurrent}) and \textbf{folded} as well. Once it is re-armed, the state in which it is violated leaves exactly as the state in which it is satisfied does, so the two differ only in their label. In the intersection, the states in which it is violated merge into the matching states in which it is satisfied, and the break becomes a \textbf{mark on the edge}. The clause then adds no state to the RM, and its break is a loop that pays $-1$. The fold is done on the intersection because a DFA labels its states and not its edges, so in the DFA of the clause the break would be lost. Re-arming and folding are settings, both on by default. With re-arming off, a soft rule is penalised only once per episode.
 
 % \subsection{The intersection of the clause DFAs}
 
@@ -1050,7 +1061,9 @@ The \runex{dropped-key} intersection has six states and is drawn in Appendix~\re
 
 \section{Step 3 · RM refinement}
 \label{sec:refinement}
-The third step, the last of the compiler, is FARM's biggest contribution, and turns the intersection into a reliable RM (Figure~\ref{fig:refinement}). To do so, three steps are needed, and it reads two outputs of Step~2, the intersection automaton and the DFAs of the clauses.
+The final stage of the compiler is FARM's main contribution: it transforms the intersection automaton into a reliable RM (Figure~\ref{fig:refinement}). This stage consists of three steps and takes as input two outputs of Step~2: the intersection automaton and the DFAs of the individual clauses.
+
+
 
 \begin{enumerate}
     \item The first part is the \textbf{outcome marking} (Section~\ref{sec:final-well}), which decides \textbf{where an episode ends}. Each state of the intersection knows the progress on every clause, thanks to the progress marking (Step~2.2). With it, we can mark as \textbf{done} a node on which all the clauses are satisfied, and \textbf{failed} any that has at least one \textit{Violated}, both end the episode. A few notes about this are added in the subsection, since the process handles more cases. 
@@ -1078,7 +1091,7 @@ The third step, the last of the compiler, is FARM's biggest contribution, and tu
 \end{scope}
 \node[farm number] at (g3.north west) {3};
 \end{tikzpicture}
-\caption[Step 3 of FARM]{Step 3. The RM refinement turns the intersection automaton into the RM. The outcome marking also reads the DFAs of the clauses.}
+\caption[Step 3 of FARM]{Step 3. The RM refinement transforms the intersection automaton into the RM. The outcome marking also reads the DFAs of the clauses.}
 \label{fig:refinement}
 \end{figure}
 
