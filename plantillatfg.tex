@@ -177,6 +177,8 @@
 \newcommand{\env}[1]{\textsf{\slshape #1}}  % environment names (DoorKey, UnlockPickup, KeyGift, the shop); change the style here
 % A prompt file of FARM: prints the file name and links it to its place in the repository of this thesis.
 \newcommand{\promptfile}[1]{\href{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl/blob/main/app/src/prompts/compiler-rm/#1}{\nolinkurl{#1}}}
+% Any other file of the repository, given by its path from the repository root: same look, same kind of link.
+\newcommand{\repofile}[1]{\href{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl/blob/main/#1}{\nolinkurl{#1}}}
 \colorlet{clauseInk}{orange!55!black}  % ink of template names in the text; the clause boxes of the diagrams are orange too
 \NewDocumentCommand{\tmpl}{m}{\textsf{\textcolor{clauseInk}{#1}}}  % a template name: \tmpl{Existence}; change the style here
 \NewDocumentCommand{\hard}{m}{\textsf{\textcolor{clauseInk}{hard #1}}}  % a template with its priority: \hard{Existence}
@@ -1586,25 +1588,26 @@ In the listing, u0 is the start, u1 holds the key, u3 holds the key with the doo
 \chapter{Limitations}
 \label{chap:limitations}
 
-A limit, in this chapter, is something FARM does not do or does not guarantee today. Each limit below is given with a case, so that a user knows what to avoid when writing a task or describing an environment.
+A limit, in this chapter, is something FARM does not do or does not guarantee today. Some limits below are given with a case, so that a user knows what to avoid when writing a task or describing an environment.
 
-The first limit concerns the RMs the compiler can build, and the other three what a task can state and how the Generator reads it. Tasks that RMs are not meant for are not among them, since such a limit is inherited from RMs, not from FARM. A behaviour that the user cannot put into words, for example, gives no clauses to write.
+The first limit concerns the RMs the compiler can build, and the other three what a task can state and how the Generator reads it. %Tasks that RMs are not meant for are not among them, since such a limit is inherited from RMs, not from FARM. %A example of this is when there is a behaviour that the user cannot put into words, so gives no clauses to write.
 
 \section{The size of the RMs}
 \label{sec:lim-size}
-The compiler builds the RM from the clauses alone, and the RM it builds can be large, for two reasons.
+Given the way in which the compiler builds RMs, they can easily get very large, for two reasons.
 
 The first is that an RM \textbf{grows with its clauses}. In the intersection of Step~2.3 each state records the current state of every DFA, so each clause can multiply the states, and the growth can be exponential. The \env{shop} tasks of the evaluation show it. Each added rule that waits for an answer nearly doubles the states of the RM (Table~\ref{tab:res-shop}), and the largest RM of the shop, built from six hard rules, has more than ten thousand transitions (Section~\ref{sec:res-shop}).
 
-The second is that an RM can hold \textbf{transitions that no episode ever uses}. The compiler prunes the states that cannot be reached from the start state, yet it does not know what can happen in the environment, so it keeps what only the environment rules out. In the \runex{sequence} RM of Listing~\ref{lst:farm-example1}, four transitions go from u0 into the well, for an open door without the key and for the goal before the door, and \env{DoorKey} allows neither. This is the cost of an RM that keeps the order the task states even when the environment forces it. FARM does not cut such transitions, because the constraints of an environment description come from its code and from random episodes, which can show a constraint to be false but never prove it.
+The second is that an RM can hold \textbf{transitions that no episode ever uses}. The compiler prunes the states that cannot be reached from the start state, yet it does not know what can happen in the environment, so it keeps what only the environment rules out. %In the \runex{sequence} RM of Listing~\ref{lst:farm-example1}, four transitions go from u0 into the well, for an open door without the key and for the goal before the door, and \env{DoorKey} allows neither. This is the cost of an RM that keeps the order the task states even when the environment forces it. FARM does not cut such transitions, because the constraints of an environment description come from its code and from random episodes, which can show a constraint to be false but never prove it.
+Such unused transitions never fire, so they do not make training worse, and a large RM still follows its clauses exactly. 
 
-Such transitions never fire, so they do not make training worse, and a large RM still follows its clauses exactly. In both cases the RM is \textbf{hard for a person to read}, and Section~\ref{sec:fw-size} takes its growth up as future work.
+% In both cases the RM is \textbf{hard for a person to read}, and Section~\ref{sec:fw-size} takes its growth up as future work.
 
 \section{Ambiguous wording}
 \label{sec:lim-ambiguous}
-The other three limits concern the task, and the first is its wording. Everyday language is ambiguous, so a sentence can read in two ways, and the Generator takes one of them.
+This limit is intrinsically hard to deal with. Everyday language is ambiguous, so a sentence can read in two ways, and the Generator takes one of them.
 
-A task of the \env{zombie lanes}, an environment where zombies walk along three lanes, is a case. \textit{Try not to let zombies through both the top lane and the side lanes} can mean two things.
+An example of this can be seen in a task of the \env{zombie lanes}. In this environment, zombies walk along three lanes, the top lane and two side lanes, and the agent has to stop them before they get through. \textit{Try not to let zombies through both the top lane and the side lanes} can mean two things.
 \begin{itemize}
     \item \textbf{Not the two together.} One clause, \soft{NotCoExistence}(\texttt{top\_\allowbreak breach}, \texttt{side\_\allowbreak breach}), broken only when zombies get through both.
     \item \textbf{Neither one nor the other.} Two clauses, \soft{Absence}(\texttt{top\_\allowbreak breach}) and \soft{Absence}(\texttt{side\_\allowbreak breach}), each broken as soon as a zombie gets through.
@@ -1612,29 +1615,30 @@ A task of the \env{zombie lanes}, an environment where zombies walk along three 
 
 \noindent The Generator takes the second reading. The same happened on a few tasks of the evaluation, where both readings count as right (Section~\ref{sec:res-built}).
 
-\keyidea{The compiler builds the reading the Generator takes, so the wording decides the RM.}
-
-\noindent The guide to task wording in the repository of this thesis (\texttt{docs/LTLF\_TASK\_LANGUAGE.md}) lists the readings found and how to write each one.
+The guide to task wording in the repository of this thesis (\repofile{docs/LTLF_TASK_LANGUAGE.md}) lists the readings found and how to write each one.
 
 \section{Anomalies in the task}
 \label{sec:lim-anomalies}
-An ambiguous task still has a right RM for each of its readings, whereas some tasks have none, and FARM does not expect them. It assumes that everything the task speaks of has a proposition in the environment description, that each of these propositions can become true in the environment, and that the clauses do not contradict each other.
+An ambiguous task still has a right RM for each of its readings, whereas some tasks have none, and FARM does not expect them. It assumes that each part of the task can be written with a proposition of the environment. If not, it assumes at least that the environment provides enough observations to create a new proposition from them or by combining the existing propositions.
 
 \keyidea{FARM assumes that the task it receives can be done.}
 
-\noindent An \textbf{anomaly} is a task that breaks this assumption, a fault in the task itself that no choice of clauses can fix. Yet the Generator always answers with clauses, since it has no way to refuse (Section~\ref{sec:fw-refusal}). An anomaly is thus caught only when a later check rejects those clauses, and the task ends with no RM when every attempt is rejected (Appendix~\ref{app:implementation}). Each of the three kinds of anomaly is caught only \textbf{in part}.
+\noindent An \textbf{anomaly} is a task that breaks this assumption, a fault in the task itself that no choice of clauses can fix. Yet the Generator always answers with clauses, since it has no way to refuse (Section~\ref{sec:fw-refusal}). An anomaly is thus caught only when a later check rejects those clauses, and the task ends with no RM when every attempt is rejected (Appendix~\ref{app:implementation}). We can identify three main anomalies.
 \begin{itemize}
-    \item \textbf{A fact the environment does not declare.} FARM rejects a clause that names an undeclared proposition, yet the Generator can use the nearest declared ones instead and drop part of the task. The way out is to declare the fact, since any event that the labelling function can compute from the state of the environment can be added to its description.
-    \item \textbf{An event that cannot occur.} The Critic rejects a clause whose event can never occur. It checks each event alone, so a task whose events cannot happen in the way it asks still gets an RM.
-    \item \textbf{Clauses that contradict each other.} The compiler refuses hard clauses that leave no way to reach the final state. A task without a hard goal has no such check, so its rules can contradict each other and still build, as soft clauses that conflict always do.
+    \item \textbf{Facts that cannot be observed.} The Generator can only use declared propositions, so it leaves such a fact out of the clauses or writes it with the nearest proposition, without saying so.
+    \item \textbf{Events that cannot occur in the environment.} The Critic rejects a clause whose event can never occur, but only when the environment description says so. Otherwise the task still gets an RM.
+    \item \textbf{Parts of the task that contradict each other.} The build fails when hard clauses conflict in a task with a hard goal, while soft clauses that contradict each other still build, and the agent can never meet them all.
 \end{itemize}
+
 
 \section{What the templates cannot state}
 \label{sec:lim-conditions}
 The last limit is on what a task can state, which is no more than the eight templates allow (Table~\ref{tab:templates}). Two kinds of task fall outside them.
 \begin{itemize}
-    \item \textbf{A condition that combines propositions or clauses.} The argument of a template is always one declared proposition, never a negated one or a combination of several, and all the clauses of a task hold together, so the Generator cannot join two of them with an ``or''. The condition \textit{serve no food while the siren rings}, for example, needs a new proposition declared for it, \texttt{served\_\allowbreak while\_\allowbreak ringing}. A model that writes the $\text{LTL}_f$ formulas itself could state it without one, which is future work (Section~\ref{sec:fw-ltlf}).
-    \item \textbf{As much or as little as possible.} A task such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path} asks to optimise a quantity, while a clause is only met or broken over a whole episode. The templates count up to two, and $\text{LTL}_f$ cannot count without a bound (Section~\ref{sec:fw-counting}). Such a reward is simple to write in the environment instead, paid for each event (such as \texttt{kill\_zombie}).
+    \item \textbf{A condition that combines propositions or clauses.} The argument of a template is always one declared proposition, never a negated one or a combination of several, and all the clauses of a task hold together, so the Generator cannot join two of them with an ``or''. %The condition \textit{serve no food while the siren rings}, for example, needs a new proposition declared for it, \texttt{served\_\allowbreak while\_\allowbreak ringing}. A model that writes the $\text{LTL}_f$ formulas itself could state it without one, which is future work (Section~\ref{sec:fw-ltlf}).
+    \item \textbf{As much or as little as possible.} This limit has to do with the kind of tasks an RM is meant for. A task such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path} asks to optimise a quantity, while a clause is meant to be used to express a single, atomic fact. The kind of problems to optimise for is different.
+    
+    A clause is only met or broken over a whole episode, and even the template \tmpl{ExistenceTwo} counts just up to two. $\text{LTL}_f$ cannot count without a bound (Section~\ref{sec:fw-counting}) by nature. A reward for each event is simple to write in the environment instead, without an RM.
 \end{itemize}
 
 
@@ -1666,7 +1670,10 @@ The last limit is on what a task can state, which is no more than the eight temp
 
 \chapter{Evaluation methodology}
 \label{chap:evaluation}
-The evaluation tests two claims, each with its own experiment. The \textbf{generation experiment} tests the first, that FARM builds a right RM from a task written in plain language and the \textbf{training experiment} tests the second, that an agent trained on such an RM learns the task. 
+The evaluation tests two claims, each with its own experiment. The \textbf{generation experiment} tests that FARM builds a right RM from a task written in plain language and the \textbf{training experiment} tests that an agent trained on such an RM learns the task. 
+
+
+
 
 For the first FARM and a rebuilt ARM-FM build RMs for the same tasks, and each RM is checked against its task with no agent trained (Section~\ref{sec:eval-machines}). For the second, agents train on the RMs of FARM and of ARM-FM plus with no RM (only on the environment's own reward) as a baseline. A judge checks what they do against the task to asses the result of the runs (Section~\ref{sec:eval-learning}). 
 
@@ -2491,7 +2498,7 @@ The conclusions above hold within the bounds of the study. Some of these bounds 
 
 FARM changes only one step of ARM-FM, the generation of the RM. The labelling functions, the state descriptions and their embeddings follow ARM-FM and sit outside the main comparison, so the comparison with ARM-FM is isolated to that step. The ARM-FM that FARM is compared with is a reconstruction, rebuilt from the paper and from a public repository of its first author. Its results may therefore differ from the original ones (Section~\ref{sec:critique}). Both methods also run on the same two models, \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic, where the ARM-FM paper used GPT-4o. These models are small and cheap on purpose. They are not the strongest available, but they are enough to test the method and they keep it accessible. Whether the comparison holds with other models is not tested. FARM's generation alone is scored with ten other models, on 46 texts with three runs each (Section~\ref{sec:res-models}).
 
-The other bounds concern the tasks. FARM states tasks with the eight Declare templates of IBM NL2LTL, read as $\text{LTL}_f$ over finite traces. A task that these templates cannot state is outside its reach (Section~\ref{sec:lim-conditions}), and a model that writes $\text{LTL}_f$ directly is future work (Section~\ref{sec:fw-ltlf}). The work also leaves out tasks that ask to optimise a quantity, such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path}, and behaviour that a person cannot put into words. A clause is met or broken over a whole run, so it cannot ask for as much of something as possible, and a behaviour with no words gives no clauses to write (Chapter~\ref{chap:limitations}). The first group of bounds limits what the comparison with ARM-FM shows, and the second limits the tasks that FARM can state.
+The other bounds concern the tasks. FARM states tasks with the eight Declare templates of IBM NL2LTL, read as $\text{LTL}_f$ over finite traces. A task that these templates cannot state is outside its reach (Section~\ref{sec:lim-conditions}), and a model that writes $\text{LTL}_f$ directly is future work (Section~\ref{sec:fw-ltlf}). The work also leaves out tasks that ask to optimise a quantity, such as \textit{Kill as many zombies as you can} or \textit{Reach the goal by the shortest path}, and behaviour that a person cannot put into words. A clause is met or broken over a whole run, so it cannot ask for as much of something as possible (Section~\ref{sec:lim-conditions}), and a behaviour with no words gives no clauses to write. The first group of bounds limits what the comparison with ARM-FM shows, and the second limits the tasks that FARM can state.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                 FUTURE WORK                                 %
