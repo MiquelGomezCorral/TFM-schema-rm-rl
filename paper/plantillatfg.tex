@@ -176,9 +176,9 @@
 \newcommand{\runex}[1]{\textsc{#1}}  % running-example names (sequence, dropped key, careful key)
 \newcommand{\env}[1]{\textsf{\slshape #1}}  % environment names (DoorKey, UnlockPickup, KeyGift, the shop); change the style here
 % A prompt file of FARM: prints the file name and links it to its place in the repository of this thesis.
-\newcommand{\promptfile}[1]{\href{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl/blob/main/app/src/prompts/compiler-rm/#1}{\nolinkurl{#1}}}
+\newcommand{\promptfile}[1]{\href{https://github.com/MiquelGomezCorral/FARM/blob/main/app/src/prompts/compiler-rm/#1}{\nolinkurl{#1}}}
 % Any other file of the repository, given by its path from the repository root: same look, same kind of link.
-\newcommand{\repofile}[1]{\href{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl/blob/main/#1}{\nolinkurl{#1}}}
+\newcommand{\repofile}[1]{\href{https://github.com/MiquelGomezCorral/FARM/blob/main/#1}{\nolinkurl{#1}}}
 \colorlet{clauseInk}{orange!55!black}  % ink of template names in the text; the clause boxes of the diagrams are orange too
 \NewDocumentCommand{\tmpl}{m}{\textsf{\textcolor{clauseInk}{#1}}}  % a template name: \tmpl{Existence}; change the style here
 \NewDocumentCommand{\hard}{m}{\textsf{\textcolor{clauseInk}{hard #1}}}  % a template with its priority: \hard{Existence}
@@ -267,17 +267,17 @@ I would like to thank my tutor, Eva Onaindía De La Rivaherrera. Eva helped me a
     \item[Reward farming] An agent collecting reward again and again without doing the task, for example by going round a rewarding loop.
     \item[Reward Machine (RM)] A finite-state machine that reads which propositions hold at each step, moves between its states and pays a reward on each transition.
     \item[Rewarding loop] A cycle of transitions whose rewards add up to more than zero, so that an agent can collect reward by going round it without doing the task.
-    \item[Rewording] The same task, said in other words.
-    \item[Run] One instance of an experiment on a task. In the generation experiment it is one build of an RM for one wording of the task, and in the training experiment one training of an agent on the task from its own random start.
-    \item[Scripted plan] A program of commands written in advance for a task: one solves the task, others each break a named rule, and an idle one only waits.
+    \item[Run] One instance of an experiment on a task. In the generation experiment it is one build of an RM for one variation of the task, and in the training experiment one training of an agent on the task from its own random start.
+    \item[Scripted plan] A program of commands written in advance for a task: one solves the task and the others each break named clauses. The scripted-plan check adds an idle one, which only waits, for an RM with no final state.
     \item[Scripted-plan check] Playing a task's scripted plans through a built RM, to read what each plan pays. No language model takes part.
     \item[System prompt] The fixed instructions that a language model receives before its input. The Generator's system prompt explains the job, the clauses and the templates, and it is the same for every task and environment.
-    \item[Task] In the evaluation, a task of the benchmark, stored with the answers accepted for it, its rewordings and its scripted plans. A task trained again under a second setting counts as a task of its own.
+    \item[Task] In the evaluation, a task of the benchmark, stored with the answers accepted for it, its variations and its scripted plans. A task trained again under a second setting counts as a task of its own.
     \item[Task schema] The clauses of a task with the propositions left open. Tasks of one schema get RMs of one shape, with the names exchanged.
     \item[Temperature] The setting of a language model that controls how random its output is. At zero, the model takes its most likely output at every step.
     \item[Template] One of the eight fixed patterns of IBM NL2LTL, taken from Declare, such as \tmpl{Existence}, \tmpl{Precedence} or \tmpl{Absence}. Each has a fixed $\text{LTL}_f$ formula in which only the propositions change.
     \item[Thinking level] How much a model reasons before it answers, from none to max. FARM uses max by default.
     \item[User prompt] The input that a language model receives for one request. The Generator's user prompt carries the task and the description of its environment.
+    \item[Variation] One of the texts of a task: its own text, or the same task said in other words. Each gives its own RM.
     \item[Well] The one rejecting state of an RM that FARM builds, which an RM may lack. Entering it ends the episode. An edge leads to it when a step breaks a hard clause or, in a task with a hard goal, leaves the task impossible to finish, and each such edge carries its own price.
 \end{description}
 
@@ -481,7 +481,7 @@ A language model that writes an RM freely may write a different one on every run
 
 Two tasks are of the same kind when they share a \texttt{schema}. For example, \textit{gather wood, then stone, then iron} and \textit{attend the client, prepare the order, then serve it} share the schema ``first $a$, then $b$, then $c$''. Their RMs should then have the same shape, with only the objects exchanged.
 
-The one thing that can still vary is how the language model reads the task, so this is an aim and not a guarantee. Tasks of the same kind get the same kind of RM only when the model reads them into the same schema. Chapter~\ref{chap:results} measures the closest case, whether the rewordings of one task get the same RM (Section~\ref{sec:res-clauses}).
+The one thing that can still vary is how the language model reads the task, so this is an aim and not a guarantee. Tasks of the same kind get the same kind of RM only when the model reads them into the same schema. Chapter~\ref{chap:results} measures the closest case, whether the variations of one task get the same RM (Section~\ref{sec:res-clauses}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1432,7 +1432,7 @@ To help the Critic, we introduce the \textbf{compiler clues} and the \textbf{war
     \end{itemize}
 \end{itemize}
 
-\noindent The clues were measured on clause sets with known defects, 41 defects in all. At its first call, the Critic flags 30\% of them without the clues (74 of 246, six runs over the 41 defects) and 56\% with them (23 of 41, one run). Appendix~\ref{app:res-prompts} gives the measurement.
+\noindent The clues were measured apart from the experiments of Chapter~\ref{chap:evaluation}, on a small set of clauses written for the tasks the prompts were tuned on. Most are wrong answers the Generator had given earlier during development, so we concluded those are hard tasks. Together they hold 41 known mistakes. The Critic flags at its first call 30\% of these mistakes without the clues (12 of 41 on average) and 56\% with them (23 of 41), so a real improvement. Appendix~\ref{app:res-prompts} gives the measurement.
 
 \subsection{Fixing mistakes}
 When the Critic sees something wrong, it flags it and a new attempt starts. The Generator's prompt then carries the history of the task's earlier attempts: for each, the clauses it proposed, the RM compiled from them when one was built, and why the attempt failed, the comments of the Critic or the error of the compiler. 
@@ -1590,18 +1590,7 @@ In the listing, u0 is the start, u1 holds the key, u3 holds the key with the doo
 
 A limit, in this chapter, is something FARM does not do or does not guarantee today. Some limits below are given with a case, so that a user knows what to avoid when writing a task or describing an environment.
 
-The first limit concerns the RMs the compiler can build, and the other three what a task can state and how the Generator reads it. %Tasks that RMs are not meant for are not among them, since such a limit is inherited from RMs, not from FARM. %A example of this is when there is a behaviour that the user cannot put into words, so gives no clauses to write.
-
-\section{The size of the RMs}
-\label{sec:lim-size}
-Given the way in which the compiler builds RMs, they can easily get very large, for two reasons.
-
-The first is that an RM \textbf{grows with its clauses}. In the intersection of Step~2.3 each state records the current state of every DFA, so each clause can multiply the states, and the growth can be exponential. The \env{shop} tasks of the evaluation show it. Each added rule that waits for an answer nearly doubles the states of the RM (Table~\ref{tab:res-shop}), and the largest RM of the shop, built from six hard rules, has more than ten thousand transitions (Section~\ref{sec:res-shop}).
-
-The second is that an RM can hold \textbf{transitions that no episode ever uses}. The compiler prunes the states that cannot be reached from the start state, yet it does not know what can happen in the environment, so it keeps what only the environment rules out. %In the \runex{sequence} RM of Listing~\ref{lst:farm-example1}, four transitions go from u0 into the well, for an open door without the key and for the goal before the door, and \env{DoorKey} allows neither. This is the cost of an RM that keeps the order the task states even when the environment forces it. FARM does not cut such transitions, because the constraints of an environment description come from its code and from random episodes, which can show a constraint to be false but never prove it.
-Such unused transitions never fire, so they do not make training worse, and a large RM still follows its clauses exactly. 
-
-% In both cases the RM is \textbf{hard for a person to read}, and Section~\ref{sec:fw-size} takes its growth up as future work.
+The three limits below concern what a task can state and how the Generator reads it. %Tasks that RMs are not meant for are not among them, since such a limit is inherited from RMs, not from FARM. %A example of this is when there is a behaviour that the user cannot put into words, so gives no clauses to write.
 
 \section{Ambiguous wording}
 \label{sec:lim-ambiguous}
@@ -1670,37 +1659,37 @@ The last limit is on what a task can state, which is no more than the eight temp
 
 \chapter{Evaluation methodology}
 \label{chap:evaluation}
-The evaluation tests two claims, each with its own experiment. The \textbf{generation experiment} tests that FARM builds a right RM from a task written in plain language and the \textbf{training experiment} tests that an agent trained on such an RM learns the task. 
+The evaluations of this work test two claims, each with its own experiment. The \textbf{qualitative generation experiment} tests that FARM builds a right RM from a task written in plain language, and the \textbf{empirical training experiment} tests that an agent trained on such an RM learns the task. 
 
+\paragraph{ARM-FM} It needs to be stated that FARM just builds RMs, and it does not fully cover agent training. For the experiments, we use the framework of ARM-FM, which provides its own RM generation, but most importantly other components that allow better agent training. Among them, the framework provides a description for each state of the RM, a labelling function generator via LLM (to extract the events / propositions from the environment state), and a pipeline to train an agent on the RM.
 
+The evaluation uses the same agent and training parameters as ARM-FM, and the only difference is in the RM generation, making the results comparable. Also, a version with no RM is trained as a baseline.
 
-
-For the first FARM and a rebuilt ARM-FM build RMs for the same tasks, and each RM is checked against its task with no agent trained (Section~\ref{sec:eval-machines}). For the second, agents train on the RMs of FARM and of ARM-FM plus with no RM (only on the environment's own reward) as a baseline. A judge checks what they do against the task to asses the result of the runs (Section~\ref{sec:eval-learning}). 
-
-Smaller side experiments also train agents on the tasks of the ARM-FM paper, the shop and the zombie lanes under change (Section~\ref{sec:eval-armfm-paper}). Two smaller \textbf{studies} evaluate empirically how the thinking levels of the LLMs vary across LLMs of different providers (Section~\ref{sec:eval-machines}).
-
-For the terminology used, mention that we have:
+For the terminology used, we mention some important concepts:
 \begin{itemize}
-    \item \textbf{Tasks}: a task is one plain-language instruction, with its environment and its expected clauses. A task can be trained or not, and it can be repeated under different settings. If trained, it will come with the expected agent behaviour.
-    \item \textbf{Experiments}: a set of tasks used to test a claim. The evaluation has two experiments, one for generation and one for training.
-    \item \textbf{Runs}: a run is one instance execution of a task of one experiment. Either just build an RM, or rain an agent with or without an RM. 
+    \item \textbf{Tasks}: a task is one plain-language instruction, with its environment and its expected clauses. A task can be trained or just used to observe the RM generation, and it can be repeated under different settings. If trained, it comes with the expected agent behaviour.
+    \item \textbf{Experiments}: a set of tasks used to test a claim. The evaluation has two experiments, one for RM generation and one for training.
+    \item \textbf{Runs}: a run refers to one execution of a task of one experiment. It either just builds an RM or trains an agent in the task's environment, with or without an RM. 
 \end{itemize}
 
 \section{The benchmark tasks}
 \label{sec:eval-cards}
-The benchmark gathers the tasks of both experiments. Each of its tasks states what counts as a right RM and what an agent must do to pass. Together, all the tasks cover both the lists of steps that ARM-FM was built for and the rules and events that FARM adds. This section describes what a task holds, how the tasks are grouped and which of them are trained. A task holds  
+The benchmark gathers the tasks of both experiments. Together, the tasks cover both the \textit{lists of steps} that ARM-FM was built for and the \textit{rules and events} that FARM adds. Each task states what counts as a right RM and what an agent must do to pass, so a task holds:
 
 \begin{itemize}
-    \item \textbf{text}: the plain-language instruction that defines the task.
-    \item \textbf{environment}: the environment in which the task is executed.
-    \item \textbf{markdown description}: a markdown description of the environment.
-    \item \textbf{goal}: whether the task has a goal.
-    \item \textbf{Rewordings}: to show whether the generation of a RM depends on the wording and validate robustness, a 'rewording' says the same task in other words.
-    \item \textbf{answers accepted}: we found out that some tasks can have multiple valid interpretations, and therefore solutions. This is a set of lists of clauses, each list being a valid solution to the task.
-    \item \textbf{scripted plans}: a task holds three programs of commands written in advance for its environment (see Section~\ref{sec:eval-plan-check}). One the plan, solves the task, other breaks a named rule, and the last 'idle' plan only waits. Playing these plans checks an RM before any agent trains on it.  
+    \item \textbf{Text}: the plain-language instruction that defines the task.
+    \item \textbf{Environment}: the environment in which the task is executed, with its description file.
+    \item \textbf{Goal}: whether the task has a goal.
+    \item \textbf{Variations}: the task's text and, on some tasks, the same task said in other words. Each variation gives its own RM, which shows whether the RM depends on how the task is said.
+    \item \textbf{Accepted answers}: the lists of clauses that count as a right answer. A task can have more than one, since some tasks have several valid readings. The first gives the task's expected clauses, which the judge checks on the trained agents (Section~\ref{sec:eval-learned}).
+    \item \textbf{Scripted plans}: programs of commands written in advance for the environment. One solves the task, and each of the others breaks one or more of its rules, hard or soft. Playing them checks an RM before any agent trains on it (Section~\ref{sec:eval-plan-check}).
 \end{itemize}
 
-The benchmark holds 126 tasks in the eight \textbf{groups} of Table~\ref{tab:eval-suites}, each made for one kind of task. The base group holds the tasks of ARM-FM, as a baseline. Each is a list of steps in one of four MiniGrid levels, small variations of one idea in which the agent must pick up a key to open a locked door. The thesis calls them the \textbf{key levels}. At the start of every episode, a key level places its walls, door, key and other objects anew, and this arrangement is the \textbf{layout} of the episode. The other groups try different rules and events where most of them use four small environments made for this thesis: the \env{service room}, the \env{zombie lanes}, \env{KeyGift} and the \env{shop}, in which things happen by themselves and the agent has to react. Appendix~\ref{app:eval-cards} shows one whole task as an example.
+
+
+\paragraph{Layout and Key Levels} To understand the benchmark better, we introduce two small concepts here. The first is the \textbf{layout} of an episode, which is the arrangement of its walls and objects in the environment. The second is that of the \textbf{key levels}, small changes on one idea: environments in which the agent must pick up a key to open a locked door and then reach a goal or pick up an object.
+
+Now with this, we can introduce the benchmark. The benchmark holds 126 tasks in the eight \textbf{groups} of Table~\ref{tab:eval-suites}. The base group holds the tasks of ARM-FM in MiniGrid (key levels), as a baseline. The other groups test rules and events, most of them in four small environments made for this thesis, the \env{service room}, the \env{zombie lanes}, \env{KeyGift} and the \env{shop}, in which things happen by themselves and the agent has to react. Appendix~\ref{app:eval-cards} shows one whole task and describes the environments.
 
 \begin{table}[H]
 \centering
@@ -1723,123 +1712,85 @@ All & 126 & & \\ \bottomrule
 \label{tab:eval-suites}
 \end{table}
 
-Training needs one more property of a task, because an if and \textbf{idle agent}, plays like the idle plan, and the task passes, we cannot show whether an agent learned it. 
+\paragraph{Experiments} Now that we have all the tasks, we can describe the experiments. They do not use the benchmark in the same way. The generation experiment adds \textbf{more variations of 52 tasks} and asks each method for 266 RMs, one per variation (Section~\ref{sec:res-comparison}), while the training experiment trains only 60 tasks.
 
-\keyidea{A task that an idle agent passes tests nothing in training.}
+The reason for training only these is that the 60 were chosen to stand for the rest (Appendix~\ref{app:eval-cards} gives how the 60 trained tasks come from the 126), and that eighteen of the 126 have no goal and are passed by an \textbf{idle agent}: it only waits, so it keeps all their hard rules. Thus, a task that an idle agent passes tests nothing in training.
 
-An idle agent passes 18 tasks of the benchmark, 17 of the \textbf{templates group} and one of the \textbf{complex group}. None of them has a goal, and an idle agent keeps all their hard rules. They are therefore not trained, and only their RMs are scored. A task with only soft rules stays in training when the idle agent breaks one of its rules or leaves one unmet. The \textbf{forcing group} and the \text{shop} exist for this same reason, their environments keep triggering the rules, so an agent that waits fails.
+\paragraph{Task IDs} The tables name tasks by ID, and Appendix~\ref{app:cards} gives the text of every task named in the thesis. Most IDs start with their group, as \texttt{tpl-} for templates or \texttt{cx-} for complex. A template task then names its template, adds \texttt{soft} for a soft rule, a number that tells apart tasks of the same kind, and \texttt{goal} or \texttt{nogoal}, as in \card{tpl-absence-soft-1-goal}. A \texttt{\textasciitilde p} with a number marks a variation other than the task's text, such as \cardrow{tpl-precedence-1-goal~p3}.
 
-Out of the 126 tasks of Table~\ref{tab:eval-suites} two are the same, leaving 124 different ones. The two pilot tasks repeat two base tasks with the same layout in every episode. The training experiment trains 53 of these 124. Of the other 71, 18 tasks an idle agent passes and the other 53 tasks not trained, are only scored in the generation experiment (Section~\ref{sec:eval-machines}). Most of these 53 are variants of a trained task, with the same rule in another environment, size or layout, so they do nos who anything meaningful at training.
-
-Seven of the 53 trained tasks train twice, each time under a second setting. The two \textbf{pilot} tasks train with the same layout in every episode, and five \textbf{shop} tasks train with the environment's reward added to the RM's. Each repeat counts as a task of its own, so the training experiment has 53 + 7 = 60 tasks. Eleven of them are \textbf{step-by-step tasks}, the kind ARM-FM was built for, which name every step in order, and the other 49 are new kinds of task. Appendix~\ref{app:eval-cards} gives the details of the groups and of the 60 trained tasks.
-
-\paragraph{Tasks IDs} Appendix~\ref{app:cards} gives the text of every task named in the thesis because the tables name tasks by ID. An ID starts with its group, as \texttt{tpl-} for templates or \texttt{cx-} for complex. A template task then names its template, adds \texttt{soft} for a soft rule, a number that tells apart tasks of the same kind, and \texttt{goal} or \texttt{nogoal}, as in \card{tpl-absence-soft-1-goal}. A \texttt{\textasciitilde p} with a number marks a rewording such as \cardrow{tpl-precedence-1-goal~p3} . 
-
-\section{Qualitative evaluation of the Reward Machines}
+\section{Qualitative evaluation of the RMs}
 \label{sec:eval-machines}
-The generation experiment tests the first claim, that FARM builds a right RM from a task in plain language with no human intervention. It sets FARM beside ARM-FM, the method that FARM extends, and it trains no agent. 
-
-This section first presents the two methods and how each builds its RMs. It then presents what the experiment measures on them: whether an RM is built, whether it is right, whether every wording of a task gives the same RM and how large the RMs are.
+The generation experiment tests the first claim, that FARM builds a right RM from a task in plain language with no human intervention. It sets FARM beside ARM-FM, the method that FARM extends, to compare the generation, but trains no agent yet.
 
 \subsection{The two methods}
-\label{sec:eval-arms} We compare the ARM-FM as the baseline to our FARM method. The ARM-FM method is a reconstruction, built from the appendices of its paper and, for the tasks in MiniGrid, the first author's public repository \cite{armfm_code}, without access to the official ARM-FM code. Parts that neither source documents are reconstructed. The rebuilt baseline may therefore differ from the original, and the results compare FARM with this reconstruction. 
+\label{sec:eval-arms}
+Between the two methods, only the way the RM is built changes. In FARM, the Generator chooses clauses and the compiler builds the RM from them (Chapter~\ref{chap:farm}). In ARM-FM, the Generator writes the RM itself as text. The rest is shared: each method is asked for one RM per variation of a task, built only from that text, to test robustness. Both use the default pair of models, \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic.
 
-Between the two methods, only the way the RM is built changes (which is the goal of this work). In FARM, the Generator chooses clauses and the compiler builds the RM from them (Chapter~\ref{chap:farm}). In ARM-FM, the Generator writes the RM itself as text. The rest is shared. 
-
-Each method builds one RM for the text of every task and one for each of its rewordings. Then, a second phase writes the labelling function, and every RM state gets a plain-language description. Both methods use the default pair of models, \texttt{deepseek-v4.1-flash} as Generator and \texttt{glm-5.3-flash} as Critic. Others are tested on the thinking-level study (Section~\ref{sec:eval-built}).
-
+The ARM-FM of this thesis \textbf{is a reconstruction}, built from the appendices of its paper and, for the tasks in MiniGrid, from the first author's public repository~\cite{armfm_code}, without access to the official ARM-FM code. The rebuilt baseline may therefore differ from the original, and the results compare FARM with this reconstruction.
 
 \subsection{What is measured}
-Three things are measured on the RMs of both methods, and a fourth compares their sizes. The first three are whether an RM is built, whether it is right (only with FARM) and whether every wording of a task gives the same RM. The fourth is the number of states and transitions of an RM.
+\label{sec:eval-built}\label{sec:eval-plan-check}\label{sec:eval-size}
+Four things are measured on the RMs.
 
-
-\subsubsection{Whether an RM is built}
-\label{sec:eval-built}The first measure is \textbf{how many RMs each method builds without human intervention}. For this to be accounted as such, the generated RM has to be right, and appropriate for that task. This is, pass its Critic (see Section~\ref{sec:critic} for FARM's), its method's own checks (see Section~\ref{sec:rm-validation} for FARM's) and run the plans check of that task (see next). If all holds, the generated RM is counted as built. Though is not yet said if that RM alone could make an agent learn the task.
-
-\label{sec:eval-plan-check}\paragraph{Scripted-plan check} The \textbf{scripted-plan check} looks at what an RM pays rather than at what it states. It plays each scripted plan of the task through the RM, with the method's own labelling function reading every step. An RM passes when 
 \begin{itemize}
-    \item the solving plan does not enter the well and ends in a final state if there is one,
-    \item when no plan that breaks a hard rule reaches a final state or ends in a well,
-    \item and when every plan that breaks only soft rules is penalised,
-    \item it does not end before the agent acts,
-    \item and an RM with no final state must meet three more conditions (Appendix~\ref{app:eval-machines}).
+    \item \textbf{Whether an RM is built.} An RM counts as built when, with no human intervention, it passes its Critic (Section~\ref{sec:critic} for FARM's), its method's own checks (Section~\ref{sec:rm-validation} for FARM's) and the \textbf{scripted-plan check}. This check plays the scripted plans of the task through the RM to see when it ends the episode and what it pays (Appendix~\ref{app:eval-machines}). Note that this does not yet test whether an agent can learn the task from a built RM, which is the question of the training experiment.
+    \item \textbf{Whether an RM is right.} A FARM RM is \textbf{right} when its chosen clauses match one of the task's accepted answers, exactly or by an equivalent formula. ARM-FM stores no clauses and its RM can take any shape, so its RMs are not scored this way.
+    \item \textbf{Whether an RM is robust.} This measure asks whether every variation of a task gives the same RM. On a task with at least two built variations, the RMs are identical, have the same size without being identical, or differ in size.
+    \item \textbf{Size of the RMs.} The size of an RM is its number of states and of edges, where an \textbf{edge} leads from one state to a different one and counts once, however many transitions take it. Edges are counted instead of transitions because the two methods write transitions differently: ARM-FM also writes those that stay in a state, and FARM writes one for each combination of events. The sizes of FARM's and ARM-FM's RMs are compared on every task where both methods built an RM, and each method's sizes are summarised by their median.
 \end{itemize}
 
-\subsubsection{Whether an RM is right}
-The second measure is whether an RM is right. A FARM RM is \textbf{right} when its chosen clauses match one of the task's accepted answers, exactly or by an equivalent formula. ARM-FM stores no clauses, so its RMs are not scored this way. 
-
-In other words, given that the answers of FARM are not open, we can reliably define a test set for 'how it is should generate'. The same cannot be said for ARM-FM since its machine can get any shape.
-
-\subsubsection{Whether an RM is robust}
-The third measure uses the rewordings and asks whether every wording of a task gives the same RM. We check if the build machines on tasks with at least two built wordings, the RMs are identical, have the same size without being identical, or differ in size.
-
-\subsubsection{Size of the RMs}
-\label{sec:eval-size}The last measure is size, the number of states and of transitions of an RM. The sizes of FARM's and ARM-FM's RMs are compared on the trained tasks where both methods built an RM, and each method's sizes are summarised by their median.
-
 \subsection{Two smaller studies}
-Two smaller studies look at the language models behind FARM with the goal of observing the performance of different models against our tasks. Both run only FARM's generation, with no ARM-FM and no training, on 46 texts chosen where the Generator had made mistakes before. Each text runs three times in each setting, all timed, and as said before, a run is right when its final clauses match an accepted answer of the task.
+Two smaller studies ask how the language models and their thinking level change FARM's generation. Both run only FARM's generation, with no ARM-FM and no training, on 46 texts chosen where the Generator had made mistakes before (thus `hard' cases). Each setting runs every text three times and times every run, and a run is right when its final clauses match an accepted answer of the task (Appendix~\ref{app:eval-machines}).
 
 \begin{itemize}
-    \item \textbf{thinking-level study} changes how much the models reason before they answer, from level none to max (Section~\ref{sec:critic}). It measures how the share of right RMs and the time per RM change with the level.
-    \item \textbf{study of other language models} replaces the default pair with one model from another maker, such as Anthropic's, OpenAI's or an open-weight one. 
+    \item \textbf{Thinking-level study}: it changes how much the models reason before they answer, from level none to max (Section~\ref{sec:critic}), and measures how the share of right RMs and the time per RM change with the level.
+    \item \textbf{Study of other language models}: one model from another provider, such as Anthropic's, OpenAI's or an open-weight one, replaces the default pair and plays both roles.
 \end{itemize}
 
 \section{Empirical evaluation in a real environment}
 \label{sec:eval-learning}
-The training experiment tests the second claim, that an agent learns a task from its RM. Agents train on the 60 tasks of Section~\ref{sec:eval-cards} with three methods (\texttt{FARM}, \texttt{ARM-FM}, and \texttt{no RM}), and one judge decides for every method whether the trained agents do what the task asks. This section presents how the agents train, when a task counts as learned and which counts the results report. Appendix~\ref{app:eval-learning} gives the exact rules.
+The training experiment tests the second claim, that an agent learns a task from its RM. It compares three methods (\texttt{FARM}, \texttt{ARM-FM}, and \texttt{no RM}) on the 60 tasks mentioned above, and one judge decides for every method whether the trained agents do what the task asks. Appendix~\ref{app:eval-learning} gives the exact rules.
 
 \subsection{How the agents train}
-\label{sec:eval-training}The three methods differ in the reward the agent trains on. In FARM and ARM-FM, the agent trains on the reward of the method's RM, which can also be added to the environment's own reward. Training with no RM takes the environment's reward alone and serves as a baseline.
-
+\label{sec:eval-training}
 % NOTE-OPEN: cite PPO (Schulman et al. 2017) and MiniGrid; no keys in bib-keys.md.
-All three methods train the same learner, Proximal Policy Optimization (PPO), a reinforcement learning algorithm. Every task trains under the setting of its group. Most tasks share one setting, and the pilot and shop tasks have their own (Table~\ref{tab:eval-training}). In the FARM and ARM-FM methods, the RM follows the method's own labelling function, and the agent sees the environment's observation together with its current RM state. Most of their tasks train on the RM's reward alone. On the five repeated shop tasks, FARM's agents train on the RM's reward plus the environment's, and ARM-FM trains no shop task (Section~\ref{sec:res-react}). A side test adds the environment's reward to FARM's RM in the same way on the zombie lanes (Section~\ref{sec:eval-armfm-paper}).
+All three methods train the same learner, Proximal Policy Optimization (PPO), and differ in the reward the agent trains on. In FARM and ARM-FM, it is the reward of the method's RM, so a method trains a task only where its RM was built. The RM follows the method's own labelling function, and the agent sees its current RM state together with the environment's observation. Training with no RM takes the environment's reward alone and serves as a baseline. Also, with no RM, the reward does not depend on the task, so the tasks that share environment, layout and setting share their runs, and 19 sets of runs cover the 60 tasks.
 
 % PICK RB24 (accepted by the author, 23 November, about 01:10)
-With no RM, the reward depends only on the environment. Several tasks, even if they ask different things, for a no-RM agent are the same. They share the environment, the layout and every hyperparameter match. Of the 60 tasks to train, this method does 19 trainings because the other 41 are repeats of these 19.
-
-\paragraph{Note:} To avoid the influence of randomness, each method trains three runs per task, with different random seeds. Each run is a full training but with the same RM and settings.
+In the main setting, each method trains three runs per task, each a full training with its own random seed, to limit the effect of randomness. The pilot and the shop tasks have settings of their own (Table~\ref{tab:eval-training}).
 
 \subsection{When a task is learned}
-\label{sec:eval-learned}After training, each run plays a set of \textbf{judged episodes}. A \textbf{judge} scores each of them by reading it through the benchmark's reference labelling, written with each environment, and checking the task's expected clauses on the trace. The judge is the same for every method and never uses a method's labelling function or RM, so a wrong RM cannot turn a failed episode into a pass. First of all:
+\label{sec:eval-learned}
+The reward an agent trains on differs between the methods, and in FARM and ARM-FM it comes from an RM that can be wrong. That reward therefore cannot show whether the agent does the task, and a \textbf{judge} decides it instead. After training, each run plays a set of \textbf{judged episodes}, 100 in the main setting (Table~\ref{tab:eval-training}), in which the agent takes its most likely action at every step. 
 
-\keyidea{A task whose RM was not built counts as not learned for that method.}
+The \textbf{judge} is a program of the benchmark, not a language model. It reads the events of every step with the benchmark's own labelling function, written by hand for each environment to avoid misjudgements caused by a method's own mistakes. Then, it checks the task's expected clauses on these events (Section~\ref{sec:eval-cards}). 
 
-\paragraph{Success} A judged episode \textbf{succeeds} when every hard clause of the task holds, the goal included when the task has one. It fails when the method's RM, not the environment, ends it in a final state before the agent could act (Appendix~\ref{app:eval-learning}). Note that \textit{soft rules never decide success}. Each break of a soft rule counts instead in the \textbf{soft breaks per episode}. The \textbf{judged success} of a run is the share of its judged episodes that succeed, and the run \textbf{passes} at 0.8 or more.
+With this, we state that a judged episode \textbf{succeeds} when every hard clause of the task holds at its end: the goal is reached when the task has one, and no hard rule is broken or still waiting for its answer. It also fails when the method's RM ends it too early (within the first tenth of the length of the task's solving plan). 
 
-\keyidea{A task counts as learned for a method when at least two out of three runs pass.}
+Then, a run \textbf{passes} when its \textbf{judged success}, the ratio of successful episodes, is 0.8 or more. 
 
-\paragraph{Success on soft rules}  This rule does not work for a task with no goal and only soft rules, since with no hard rule every judged episode succeeds. The runs of such a task are compared instead with an idle agent on the same layouts, through their soft breaks and their soft rules \textbf{left unmet}, those still pending when the episode ends. 
+\paragraph{Success with soft rules} Soft rules never decide success. Each break of a soft rule counts instead in the \textbf{soft breaks per episode}. The \textbf{passes} tag therefore says little about a \textbf{task with no goal and only soft rules}, which has no hard clause to check. The runs of such a task are compared instead with an idle agent on the same layouts, through their soft breaks and their soft rules \textbf{left unmet}, those still pending when the episode ends. With these, we mark a run of such a task as \textbf{passed} when it acts and does better than the idle agent (Appendix~\ref{app:eval-learning}).
 
-
-\subsection{What the results count}
-The results count the tasks that each method learns, over the 60 tasks and over four kinds of subset. They split the tasks by:
-\begin{itemize}
-    \item \textbf{kind}: step-by-step or new, 
-    \item \textbf{goal}: whether the task has a goal or not, 
-    \item \textbf{what}: what the task asks, 
-    \item \textbf{group}: those listed at \ref{tab:eval-suites}.
-\end{itemize} 
-% PICK H2H
-A last count pairs FARM and ARM-FM task by task. The \textbf{head-to-head} count sorts each of the 60 tasks by which of the two methods learn it, both, FARM only, ARM-FM only or neither.
+Finally, a task is \textbf{learned} by a method when at least two of its runs pass. A task whose RM was not built counts as not learned.
 
 \subsection{Further comparisons}
 % NOTE-OPEN: cite XLand-MiniGrid; no key in bib-keys.md.
-\label{sec:eval-armfm-paper}Smaller experiments go beyond the 60 tasks. Each changes one thing, the tasks, the environment or the training, to find where the methods reach their limits. They are side tests with fewer tasks and runs, so they are not counted with the 60, and Sections~\ref{sec:res-learning} and~\ref{sec:res-react} give their results.
+\label{sec:eval-armfm-paper}Smaller experiments go beyond the 60 tasks. They change the tasks, the environment or the training, to find where the methods reach their limits. Their results are given apart from the 60, in Sections~\ref{sec:res-learning} and~\ref{sec:res-react}.
 
-\paragraph{The tasks of the ARM-FM paper} The first trains all three methods on tasks of the ARM-FM paper~\cite{creus2026armfm}. They are \env{DoorKey} from MiniGrid, \env{UnlockToUnlock} from BabyAI and tasks of XLand-MiniGrid, a second grid world. In XLand-MiniGrid, one agent can learn several tasks together. Each of its tasks therefore trains on its own and also in a mix of three or five tasks, where one agent learns them all.
+\paragraph{The tasks of the ARM-FM paper} The first sets the rebuilt ARM-FM beside the values of its paper. All three methods train on tasks of the ARM-FM paper~\cite{creus2026armfm}: \env{DoorKey} from MiniGrid, \env{UnlockToUnlock} from BabyAI and tasks of XLand-MiniGrid, a second grid world. In XLand-MiniGrid, one agent can learn several tasks together, so its tasks train alone or in a mix of three or five tasks.
 
-\paragraph{The shop} This is one of the environments created just for this thesis. The shop is the hardest group of the benchmark, since it puts several complex rules together while the agent has to serve food to its customers. Several experiments are run on this group only to get an agent to learn it, as FARM's RMs for it are already right.
+\paragraph{The shop} The shop puts several complex rules together while the agent has to serve food to its customers. FARM's RMs for it are already right, so the experiments on this group only look for a way to get an agent to learn it.
 
-\paragraph{The zombie lanes} This is another of the environments created for this thesis. The agent has to react to the zombies and keep them from crossing the lanes, guarding one lane before the others. Three experiments change the setup. They make the environment smaller, add obstacles that force the agent to guard one lane first, and add the environment's own reward to FARM's RM.
+\paragraph{The zombie lanes} The agent has to react to the zombies and keep them from crossing the lanes, and the tasks say which lanes matter. Three experiments change the setup: the lanes closer together, plants that stun the agent, and the environment's own reward added to FARM's RM.
 
-\paragraph{Other limits} Three last experiments each test one limit: three times the training on two tasks, other room sizes for \env{KeyCorridor}, and training the ARM-FM RMs that were not built because they fail a check.
+% \paragraph{Other limits} Three last experiments each test one limit: three times the training on two tasks, other room sizes for \env{KeyCorridor}, and training the ARM-FM RMs that fail the scripted-plan check but still let the agent act.
 
 \section{Hardware}
-Almost all experiments have been run on the same machine: a PC with an AMD Ryzen 9 9900X CPU, 64 GB of RAM and an NVIDIA GeForce RTX 5070 GPU with 12 GB of VRAM. Those that not, were ran on the cluster provided by the university. 
+Almost all experiments have been run on the same machine: a PC with an AMD Ryzen 9 9900X CPU, 64 GB of RAM and an NVIDIA GeForce RTX 5070 GPU with 12 GB of VRAM. The rest ran on the cluster provided by the university. 
 
-The private LLMs are accessed through their providers' APIs, and the open-weight ones either on the machine or at the cluster. 
+The private LLMs are accessed through their providers' APIs, and the open-weight ones either on the machine or on the cluster. 
 
-All the code, tasks and results can be found at the repository of this thesis (\url{https://github.com/MiquelGomezCorral/TFM-schema-rm-rl}).
+All the code, tasks and results can be found in the repository of this thesis (\url{https://github.com/MiquelGomezCorral/FARM}).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                   RESULTS                                   %
@@ -1853,39 +1804,37 @@ The two experiments of Chapter~\ref{chap:evaluation} test two claims, that FARM 
 \section{The generated RMs}
 \label{sec:res-comparison}
 
-The generation experiment asks FARM and the rebuilt ARM-FM for the same 266 RMs, one for the text of each of 111 tasks and one for each of the 155 rewordings of 52 of them. The 111 are the 126 tasks of Table~\ref{tab:eval-suites} without 15 that get no RM in this experiment. Ten of the 15 repeat another task in a changed environment and reuse its RM, and the other five are extra tasks of the further comparisons, a soft version of a box-carry task and four shop tasks. Both methods use the default pair of models (Section~\ref{sec:eval-arms}), and FARM builds its RMs at thinking level max.
+The generation experiment asks FARM and the rebuilt ARM-FM for the same 266 RMs. Each task of the benchmark gives one, from its text, and 52 of the tasks have 155 more variations between them, each giving one more RM. Both methods use the default pair of models (Section~\ref{sec:eval-arms}) at thinking level max.
 
-\subsection{RMs built and right}
+\subsection{RMs built}
 \label{sec:res-built}
 \label{sec:res-farm-machines}
 
-An agent can train with an RM only once the RM is built, so the first count is how many RMs each method builds with no human intervention (Section~\ref{sec:eval-built}). For FARM, a second count asks whether each built RM is right, that is, whether its clauses match an accepted answer of its task.
+An agent can train with an RM only once the RM is built, so the first count is how many RMs each method builds successfully, with no RM edited by hand. FARM \textbf{builds} 265 of the 266 RMs, 99.6\% [97.9\%, 99.9\%], and all 265 are \textbf{right}: their clauses match an accepted answer of their task (Section~\ref{sec:eval-built}). The rebuilt ARM-FM \textbf{builds} 152,$\;$ 57.1\% [51.1\%, 62.9\%]. It stores no clauses, so whether its RMs are right is not measured. Figure~\ref{fig:res-built} shows both counts, and the brackets give the 95\% Wilson interval of each share.
 
-\keyidea{No RM was edited by hand. FARM builds 265 of the 266 RMs asked (99.6\%, 95\% Wilson interval 97.9\% to 99.9\%), and the rebuilt ARM-FM builds 152 (57\%, 51\% to 63\%).}
+\paragraph{Rounds of Generator and Critic} Most RMs of both methods pass the Critic at the first round, yet not all. FARM needs a second round only on 3 of its 265 RMs, while ARM-FM needs more rounds on 20 of its 152. Why these rounds were needed, and why some RMs were not built, is given below for each method.
 
-\noindent Figure~\ref{fig:res-built} shows both counts. FARM builds the RM of every task's text, and its one miss is a rewording. ARM-FM leaves 114 RMs unbuilt, which Section~\ref{sec:res-armfm-machines} explains.
-
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
 \input{images/results/fig-res-built.tex}
-\caption[RMs built per method]{FARM builds 265 of its 266 RMs and ARM-FM 152. Each bar splits the 266 RMs asked into those built at the first round, those built after a further round and those not built. The whisker under each bar is the 95\% Wilson interval of the built share.}
+\caption[RMs built per method]{FARM builds 265 of its 266 RMs and ARM-FM 152. Each bar splits the 266 RMs asked into those built at the first round, those built after a further round and those not built. The whisker under each bar is the 95\% confidence interval of the built share.}
 \label{fig:res-built}
 \end{figure}
 
-Every RM that FARM builds is also right, so 265 of the 266 are right (99.6\%, 97.9\% to 99.9\%). Eight of them, on six template tasks, were added to their task's accepted answers after the outputs were read. Three, on three tasks, read an ambiguous sentence of the task in a second fair way. The other five, on three tasks, add a rule the task already implies, so the RM teaches the same behaviour. A model also reviewed every RM that FARM built against its task, and none is wrong in its rules (Appendix~\ref{app:eval-machines}). ARM-FM stores no clauses, so whether its RMs are right is not measured.
+\subsubsection{FARM}
+FARM builds the RM of every variation but one. Its Critic sent 3 RMs back once, and each passed at the second round. 
 
-The one RM that FARM does not build is that of \cardid{shop-boil~p2}, a rewording of the shop task \card{shop-boil}. When the pot boils over, it asks the agent to put its load down, turn the stove down and pick the load up again. The shop environment has no event for putting food down, so this step has no exact rule. The Generator added a seventh clause for it, a \hard{Response}(\texttt{stove\_fixed}, \texttt{holding\_food}), which asks the agent to hold food again after every fix of the stove. The task also asks the agent to turn off the siren whenever it rings. With the seventh clause, the plan that ignores the siren pays no less than the solving plan. The scripted-plan check does not allow this for an RM with no final state (Appendix~\ref{app:eval-machines}), so it refuses the RM. The one miss is therefore a single extra rule, taken from a wording that the environment cannot state exactly, and the check stops it before any agent trains on it.
+The one RM not built is that of \cardid{shop-boil~p2}, a variation of the shop task \card{shop-boil}. The mistake was the generator thinking that the shop environment had an event that was not real, and thus relied part of its answer on it. The Critic accepted it, but the scripted-plan check refused the RM (Appendix~\ref{app:eval-machines}), before any agent trained on it.
 
-\paragraph{Rounds of Generator and Critic} Each build passes two phases, the RM and its labelling function. In each phase the Critic accepts the Generator's answer or sends it back (Section~\ref{sec:critic} for FARM's). A round is one answer of the Generator, so a build takes at least two rounds, one per phase, and most RMs of both methods need no more. Of FARM's 265 built RMs, 262 pass both phases at the first round, and the other 3 need a second round after one rejection by the Critic. Of ARM-FM's 152, 132 are built at the first round of each phase, 19 after a rejection by its Critic and 1 after an invalid first answer. On average a built RM takes 2.01 rounds with FARM and 2.16 with ARM-FM (Appendix~\ref{app:res-counts}).
-
-For both methods, then, the two phases usually pass at their first round, and no RM is lost to the Critic. Every RM left unbuilt passed both phases and failed later, at the scripted-plan check.
-
-\subsection{Why ARM-FM's RMs are not built}
+\subsubsection{ARM-FM}
 \label{sec:res-armfm-machines}
+ARM-FM had a harder time on the benchmark, it only builds 152 RMs, a bit more than half. Out of those that build, 20 needed a further round to be accepted. 19 rejected by the critic, and one by the method's format checks, since noted that a reward was named on a transition the RM does not have. 
 
-ARM-FM builds its RMs in another way. Its Generator writes each RM as text, and no compiler builds it from clauses. This subsection shows why 114 of these RMs are not built, and why so many of them come from tasks with no goal.
+On those it managed to build, it stands that ARM-FM does best on tasks it was meant for, those that state a list of steps to follow; builds every RM of the base and pilot groups; and 15 of the 16 of box carry. 
 
-All 114 pass both phases and then fail the scripted-plan check (Section~\ref{sec:eval-plan-check}). Table~\ref{tab:res-armfm-failures} sorts them by the first problem the check finds, and one problem stands out. In half of them the start state is final, so every episode ends before the agent acts. In the next three rows, breaking a soft rule costs nothing, breaking a hard rule still reaches a final state, or the solving plan ends in no final state. The last row holds one RM whose labelling function crashes.
+The 114 RMs it does not build all pass its Critic and then fail the scripted-plan check (Section~\ref{sec:eval-plan-check}). Table~\ref{tab:res-armfm-failures} sorts them by the first problem the check finds. 
+
+In half of them the start state is final, so every episode ends before the agent acts. This happens only on tasks with no goal, on 57 of the 135 RM. The other rows are rarer: a soft break that costs nothing, a hard break that still reaches a final state, a solving plan that ends in no final state, and one labelling function that crashes.
 
 \begin{table}[H]
 \centering
@@ -1905,28 +1854,82 @@ All & 114 & 27 \\ \bottomrule
 \label{tab:res-armfm-failures}
 \end{table}
 
-A start state marked final comes only with tasks that have no goal.
+The problem with the 57 start states comes from what ARM-FM expects. Every task in its prompts ends on a goal that pays \gain{$+1$}, and its format has no final states (Listing~\ref{lst:armfm-doorkey}). The rebuilt ARM-FM, like FARM, ends an episode when the RM enters a final state, so it asks the model to name them. The problem is that a task with no goal has none to name, and the model often marked the start state final. On the other hand, FARM states such tasks with rule templates such as \tmpl{Absence}, and their RMs have no final state (Section~\ref{sec:rule-only}).
 
-\keyidea{ARM-FM makes the start state final on 57 of the 135 RMs it wrote for tasks with no goal, and on none of the 131 for tasks with a goal. On these 57 RMs every episode ends before the agent acts.}
-
-\noindent The 57 include all 16 RMs of the forcing group and 23 of the 24 RMs of the shop, and the last shop RM fails the check in another way, so ARM-FM builds no RM in either group. On \card{keygift-hard}, for example, a task that asks the agent to open the door whenever it holds the key, every episode ends at step 0.
-
-The cause lies in what ARM-FM expects. Every task in its prompts ends on a goal that pays \gain{$+1$}. Its format has no final states (Listing~\ref{lst:armfm-doorkey}). The rebuilt ARM-FM, however, ends an episode when the RM enters a final state, as FARM does, so it asks the model to name them. A task with no goal has no goal state to name, so the model often marked the start state final. FARM, by contrast, states such tasks with rule templates such as \tmpl{Absence}, and their RMs have no final state (Section~\ref{sec:rule-only}).
-
-A task whose RM was not built counts as not learned for its method (Section~\ref{sec:eval-learned}). For ARM-FM, the 57 RMs above are such losses, all on tasks with no goal, and in the shop and the forcing group ARM-FM has no RM to train at all.
-
-\subsection{The RMs side by side}
+\subsection{Comparing the built RMs}
 \label{sec:res-machines}
 
-The built RMs of the two methods also differ in what they pay for and in their size. A FARM RM comes from the intersection of the automata of the chosen clauses and keeps hard and soft rules apart (Section~\ref{sec:reward-assignment}). Each step of progress pays \gain{$+1$}, and the finish pays \gain{$+10$} more. A hard break enters the well and ends the episode. The edge into the well costs \loss{$-10$}, or more when the task also has soft clauses (Section~\ref{sec:well-charge}), and a soft break costs \loss{$-1$}. An ARM-FM RM is a chain of steps through the level. It pays a fraction of a unit for each step, \gain{$+0.05$} to \gain{$+0.4$} over its 152 built RMs, and usually \gain{$+1$} for the last. Some of its RMs also penalise an event, such as the loss of the key, and none of them stores clauses or marks a rule as hard or soft.
+Only the RMs that both methods built can be compared, which leaves 152 RMs, every one where ARM-FM built an RM. On these, the RMs differ in what they pay for, in rewarding loops and in size. 
 
-Three tasks show the RMs side by side, each chosen for one difference between them:
+\paragraph{What the RMs pay for} FARM's RMs pay as Section~\ref{sec:reward-assignment} sets out. In the meantime, ARM-FM's differ in three ways, all from how it writes an RM: as a chain of steps through the level. 
+
 \begin{itemize}
-    \item \textbf{\env{DoorKey}} (\card{base-doorkey}). \textit{Use the key to open the door, then reach the goal.} One of ARM-FM's own tasks.
-    \item \textbf{Blocked box} (\card{tpl-not-co-existence-soft-1-goal}). \textit{Pick up the box in the other room, but try not to both drop the key while the door is still closed and open the door.} A task that names fewer steps than its level needs.
-    \item \textbf{Box carry} (\card{cx-box-carry}). \textit{Carry the box to the exit, and whenever the box falls, pick it up again.} A task whose environment repeats one event, the box falling, and whose ARM-FM RM pays each pick-up after a fall.
+    \item First, each step of the chain pays a fraction of a unit, \gain{$+0.05$} to \gain{$+0.4$} over its 152 built RMs, and the last step usually pays \gain{$+1$}. 
+    \item Second, the chain follows the level more than the task. When the task names only some of the steps, ARM-FM writes in the rest, while FARM's compiler adds nothing beyond the chosen clauses. 
+    \item Third, the chain holds steps, not rules. Some of its RMs penalise an event, such as losing the key, but none makes any difference between a preference and a requirement, so they end up being able to exprees much less than FARM's RMs.
 \end{itemize}
-Blocked box sits on the \env{BlockedUnlockPickup} level, where moving the ball, taking the key and opening the door all come before the box, yet the task names only the box as a goal. Table~\ref{tab:res-ex-clauses} first gives the clauses FARM chose for each task. On Blocked box these clauses are a fair reading of the task, not the answer it lists first. Figure~\ref{fig:res-ex-machines} then draws both RMs of each task.
+
+\paragraph{Rewarding loops} A rewarding loop is a cycle of the RM that pays possitively every time the agent goes round it. As stated on previews chapters, it is a common issue in reinforcement learning, that leads the agent to repeat the same actions rather than finishing the task. 
+
+It appears in 24 of ARM-FM's 152 built RMs and in none of FARM's 265, since FARM's compiler refuses any RM with one (Section~\ref{sec:refinement}). This is important, because with FARM we are able to provide a reward that is free of exploiting loops, a guarantee that ARM-FM does not give.
+
+\paragraph{Size} As we can see on the following table, FARM's and ARM-FM's RMs tendo to have similar numbers of states, but FARM's has way more edges. The gap is easy to explain, it comes from how FARM builds them: it joins the automata of all the chosen clauses, so each clause it adds brings edges with it, while ARM-FM's chain grows with its steps because its Generator keeps it simple. More detailed:
+
+\begin{itemize}
+    \item In states, the two methods are even. Both have a median of 4, and FARM's RM has more states on 54 of the 152, fewer on 46 and as many on 52.
+    \item In edges, FARM's median is 6.5 against ARM-FM's 4, and FARM's RM has more edges on 78, fewer on 38 and as many on 36. The gap follows the number of clauses: with one or two, on 101 of the 152, both medians are 4 edges, and with three or more, FARM's is 11 against 5, a huge difference.
+    % \item By group, FARM's RMs have more edges in every group except Templates, which holds 112 of the 152 and where both medians are 4 (Table~\ref{tab:res-size}). On \env{BlockedUnlockPickup}, for example, FARM's RM has 18 edges and ARM-FM's 6. Over the 152, FARM's RMs reach 10 states and 27 edges, and ARM-FM's 7 states and 17 edges. FARM's largest RM, in the shop, is left out, since ARM-FM built no shop RM.
+\end{itemize}
+
+% Making the RMs smaller is work still to do (Section~\ref{sec:fw-size}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrcccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{FARM}} & \multicolumn{2}{c}{\textbf{ARM-FM}} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+\textbf{Group} & \textbf{Variations} & \textbf{States} & \textbf{Edges} & \textbf{States} & \textbf{Edges} \\ \midrule
+Base & 4 & 5.5 & 10.5 & 5 & 4 \\
+Pilot & 2 & 5 & 8 & 4 & 3.5 \\
+Complex & 16 & 4.5 & 8.5 & 5 & 4 \\
+Templates & 112 & 4 & 4 & 4 & 4 \\
+Box-carry & 15 & 5 & 11 & 4 & 4 \\
+Forced start & 3 & 3 & 3 & 2 & 1 \\ \midrule
+All & 152 & 4 & 6.5 & 4 & 4 \\ \bottomrule
+\end{tabular*}
+\caption[Size of the RMs]{Over the 152 variations where both methods built an RM, both have a median of 4 states, and FARM has more edges in every group except Templates. Each cell is the median over the group's variations. Forcing and Shop have no row because ARM-FM built no RM in them.}
+\label{tab:res-size}
+\end{table}
+
+\subsection{The RMs side by side}
+\label{sec:res-side}
+
+To show the difference in a better way Figure~\ref{fig:res-ex-machines} draws both method's RMs selected from three tasks:
+\begin{itemize}
+    \item \textbf{\env{DoorKey}} (\card{base-doorkey}). \textit{Use the key to open the door, then reach the goal.} One of ARM-FM's own tasks. About the RMs, we can see that \begin{itemize}
+        \item FARM's RM enters u1 once the key has been acquired, and a later drop of the key does not undo it. A broken order enters the well, u2, and never leaves it. 
+        \item On the other hand, ARM-FM's RM has no state for a broken order, which is not a problem by its self, but it does not penalise the broken order.
+    \end{itemize}
+    \item \textbf{Blocked box} (\card{tpl-not-co-existence-soft-1-goal}). \textit{Pick up the box in the other room, but try not to both drop the key while the door is still closed and open the door.} On its \env{BlockedUnlockPickup} level, moving the ball, taking the key and opening the door all come before the box, yet the task names only the box on purpose. 
+    \begin{itemize}
+        \item In front of this, ARM-FM's RM pays each of these steps, even though the task does not explicitly require it.
+        \item While FARM's RM, pays only the box, and it penalises a lost key, as its soft rule asks. It does not mention any of the intermediate steps.
+    \end{itemize}
+    By itself, neither of this behaviours is wrong, but the difference shows how the two methods read the task differently. They come down to design choices, and only the situation may mark one as better than the other.
+    \item \textbf{Siren} (\card{cx-siren}). \textit{Go to the exit, and whenever the siren rings, turn it off.} In this task something happens by itself, the siren can start ringing at any moment, and the agent must turn it off. Both RMs follow the siren as it rings and is turned off, but they pay it differently.
+    \begin{itemize}
+        \item Between states u0 and u1, FARM's RM charges \loss{$-1$} when the siren rings and pays \gain{$+1$} back when the agent turns it off, so each ringing and its answer add up to 0 any time the siren rings, not bounded. Now, reaching the exit with the siren off pays \gain{$+11$} and finishes the task, but the rule is hard, so reaching the exit while the siren still rings does not finish it: the RM moves to u3, where the siren is still owed, and pays at most \gain{$+1$} instead of the \gain{$+11$} of finishing.
+        \item On the other hand, ARM-FM's RM writes the rule as a fixed chain of two rings, from u0 to u4, so it teaches the answer a limited number of times: turning the siren off pays \gain{$+0.1$} the first two times and nothing after. This level rings at most twice, so the chain is enough here, but on a level with more rings it would stop rewarding the answer, while FARM's RM charges and pays back every ring. Also, reaching the exit with the siren off pays \gain{$+1$}, but after two rings it is not even expected.
+        % Author's draft of this bullet, kept as a comment by round 82: \item ARM-FM's RM writes the rule as a fixed chain of two rings, from u0 to u4. A ring costs nothing, and turning the siren off pays \gain{$+0.1$}, but only the first two times, since the RM does not follow a third ring. Reaching the exit with the siren off pays \gain{$+1$}, but if the siren is still rings again the RM does not track it, and moves to u5 anyway ends the episode. This shows a RM that which does penal
+    \end{itemize}
+\end{itemize}
+
+This result clearly shows that the farm method tends to create reward machines that scale more than what ARMFM do. ARMFM generates things quite ad hoc to that specific task inside that environment, which may be good. but fails to generalize and adapts much worse to other situations that farm would not fail on. 
+
+Table~\ref{tab:res-ex-clauses} gives the clauses FARM chose for each task, so that these RMs can be rebuilt. On Blocked box they are a fair reading of the task, not the answer it lists first: the Generator can choose a requirement that the task does not spell out, and the task then accepts it (Section~\ref{sec:res-clauses}).
 
 \begin{table}[H]
 \centering
@@ -1940,59 +1943,30 @@ Blocked box sits on the \env{BlockedUnlockPickup} level, where moving the ball, 
   & \tmpl{Existence}(\texttt{at\_goal}) & $\mathrm{F}\,\texttt{at\_goal}$ \\ \midrule
 Blocked box & \tmpl{Existence}(\texttt{target\_picked\_up}) & $\mathrm{F}\,\texttt{target\_picked\_up}$ \\
   & \tmpl{Absence}(\texttt{key\_lost}), soft & $\neg\,\mathrm{F}\,\texttt{key\_lost}$ \\ \midrule
-Box carry & \tmpl{Existence}(\texttt{at\_exit}) & $\mathrm{F}\,\texttt{at\_exit}$ \\
-  & \tmpl{Response}(\texttt{at\_exit}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{at\_exit} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\
-  & \tmpl{Response}(\texttt{box\_fell}, \texttt{holding\_box}) & $\mathrm{G}\,(\texttt{box\_fell} \rightarrow \mathrm{F}\,\texttt{holding\_box})$ \\ \bottomrule
+Siren & \tmpl{Existence}(\texttt{at\_exit}) & $\mathrm{F}\,\texttt{at\_exit}$ \\
+  & \tmpl{Response}(\texttt{siren\_ringing}, \texttt{switch\_toggled}) & $\mathrm{G}\,(\texttt{siren\_ringing} \rightarrow \mathrm{F}\,\texttt{switch\_toggled})$ \\ \bottomrule
 \end{tabularx}
 \caption[Clauses of the example tasks]{On Blocked box FARM chooses a fair reading, not the answer the task lists first. The task lists a \soft{\mbox{NotCoExistence}}(\texttt{key\_lost}, \texttt{door\_open}) first and accepts the \soft{Absence} as a fair reading. Clauses are hard unless marked soft.}
 \label{tab:res-ex-clauses}
 \end{table}
 
-\begin{figure}[!t]
+
+\begin{figure}[H]
 \centering
 \input{images/results/fig-res-ex-machines.tex}
-\caption[Drawings of the example tasks' RMs]{ARM-FM's RMs pay each step of the level, FARM's only what the chosen clauses name. Three drawings show every transition, labelled \textit{propositions / reward}. The others show one arrow per pair of states, with its reward or \textit{mixed}, and $(\times n)$ for $n > 1$ transitions. Green arrows pay, red arrows only cost, and grey arrows pay nothing or hold both signs.}
+\caption[Drawings of the example tasks' RMs]{Drawings of the example tasks' RMs. Each arrow stands for the transitions between two states and gives their reward, with $(\times n)$ when $n > 1$ transitions share it. Green arrows pay possitive rewards, red arrows only negative rewards, and grey arrows pay nothing.}
 \label{fig:res-ex-machines}
 \end{figure}
 
-Each task shows one point beyond the states and rewards of Figure~\ref{fig:res-ex-machines}:
-\begin{itemize}
-    \item \textbf{\env{DoorKey}.} FARM's RM enters u1 once the key has been acquired, and a later drop of the key does not undo it. A broken order enters the well, u2, and never leaves it. ARM-FM's RM has no state for a broken order.
-    \item \textbf{Blocked box.} ARM-FM's RM pays each step of the level on the way to the box, although the task asks only for the box. FARM's RM pays only the box, and it penalises a lost key, as its soft rule asks.
-    \item \textbf{Box carry.} Both RMs follow the box as it falls and is picked up again, between u0 and u1. In FARM's RM that cycle pays 0. In ARM-FM's RM, however, each pick-up after a fall pays \gain{$+0.1$}, so the cycle pays every time the box falls. It is a rewarding loop, and FARM's compiler accepts no RM with one (Section~\ref{sec:refinement}).
-\end{itemize}
-
-Blocked box shows what ARM-FM does on the \env{BlockedUnlockPickup} level. It writes the level's steps into its RM even when the task names only some of them. FARM's compiler, in contrast, adds nothing beyond the chosen clauses. The Generator can still choose a requirement that the task does not spell out, and the task then accepts it as a fair reading (Section~\ref{sec:res-clauses}).
-
-Box carry shows a rewarding loop, and it is not the only one. Such a loop appears in 24 of ARM-FM's 152 built RMs and in none of FARM's 265, since FARM's compiler refuses it. Three of the 24 were trained, all on tasks with a falling box. Their loop pays only when the environment drops the box, at most twice per episode, and no agent collected more than these falls pay.
-
-Size is the last difference, the number of states and transitions of an RM (Section~\ref{sec:eval-size}), and FARM's RMs are the larger ones. Sizes are compared over the 33 trained tasks where both methods built an RM, with 31 distinct pairs of RMs because three box-carry tasks share one pair. On them, FARM's median RM has 5 states and 11 transitions, and ARM-FM's 4 states and 8 transitions. The gap does not hold on every task, since FARM's RM has more states on 17 of the 33, fewer on 9 and as many on 7. The 10 step-by-step tasks among them have the same medians as the 33. Table~\ref{tab:res-size} gives the sizes on ARM-FM's four own tasks and on Box carry. The gap is widest in the transitions of the two longer levels, 33 against 12 on \env{BlockedUnlockPickup} and 26 against 11 on \env{KeyCorridor}. Making the RMs smaller is work still to do (Chapters~\ref{chap:limitations} and~\ref{chap:future-work}).
-
-\begin{table}[H]
-\centering
-\footnotesize
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcc@{}}
-\toprule
- & & \multicolumn{2}{c}{\textbf{States / transitions}} \\
-\cmidrule(l){3-4}
-\textbf{Task} & \textbf{ID} & \textbf{FARM} & \textbf{ARM-FM} \\ \midrule
-\env{DoorKey} & \card{base-doorkey} & 5 / 11 & 4 / 7 \\
-\env{UnlockPickup} & \card{base-unlock-pickup} & 5 / 11 & 4 / 7 \\
-\env{BlockedUnlockPickup} & \card{base-blocked-unlock-pickup} & 7 / 33 & 6 / 12 \\
-\env{KeyCorridor} & \card{base-key-corridor} & 6 / 26 & 6 / 11 \\
-Box carry & \card{cx-box-carry} & 5 / 12 & 3 / 6 \\ \bottomrule
-\end{tabular*}
-\caption[Size of the RMs]{Over the 33 trained tasks where both methods built an RM, FARM's median RM has 5 states and 11 transitions and ARM-FM's 4 states and 8 transitions. Each cell gives the states / transitions of the RM. The clauses are in each task's files, and their $\text{LTL}_f$ in Table~\ref{tab:templates}.}
-\label{tab:res-size}
-\end{table}
 
 \subsection{Consistency and robustness}
 \label{sec:res-clauses}
 
-A language model reads each task, so an RM built from plain language could depend on how the task is worded, or on chance from one run to the next. Two results answer this question together. The rewordings test the wording, and repeated runs of one wording test chance.
+A language model reads each task, so an RM built from plain language could depend on how the task is worded, or chance from one run to the next. Only 52 tasks have more than one variation, 207 in total (not all of them the same number), so this is tested on them.
 
-Rewording a task \textbf{seldom changes} FARM's RM. On 47 of the 52 tasks with rewordings, FARM gives the same RM in every wording (Table~\ref{tab:res-rewording}). ARM-FM does so on 3 of the 29 tasks where it built at least two wordings, and gives RMs of different sizes on 19 of them. On the other 23 tasks it built fewer than two, so there is nothing to compare. FARM's RMs are also right about as often on the rewordings as on the texts, with all 111 texts and 154 of the 155 rewordings giving a right RM.
+Which variation is read \textbf{barely changes} FARM's RM. On 47 of the 52 tasks, FARM gives the very same RM for every variation (Table~\ref{tab:res-rewording}), and it only changes where a variation leads the Generator to another accepted answer, because the task was ambiguous. 
+
+On the other hand, ARM-FM \textbf{barely give the same RM}, only on 3 of the 29 tasks where it built at least two variations, on the rest it was not even capable of giving a valid RM (that is why '29' and not '52' is listed).
 
 \begin{table}[H]
 \centering
@@ -2000,24 +1974,20 @@ Rewording a task \textbf{seldom changes} FARM's RM. On 47 of the 52 tasks with r
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-\textbf{Tasks with rewordings} & \textbf{FARM} & \textbf{ARM-FM} \\ \midrule
-Wordings built & 206 of 207 & 106 of 207 \\
-Every wording built & 51 of 52 & 21 of 52 \\
-At least two wordings built & 52 of 52 & 29 of 52 \\
+\textbf{Metric} & \textbf{FARM} & \textbf{ARM-FM} \\ \midrule
+Variations built & 206 of 207 & 106 of 207 \\
+Every variation built & 51 of 52 & 21 of 52 \\
+At least two variations built & 52 of 52 & 29 of 52 \\
 \quad Same RM & 47 of 52 & 3 of 29 \\
 \quad Same size, not identical & 2 of 52 & 7 of 29 \\
 \quad Different sizes & 3 of 52 & 19 of 29 \\
-Fewer than two built & 0 of 52 & 23 of 52 \\ \bottomrule
+Fewer than two variations built & 0 of 52 & 23 of 52 \\ \bottomrule
 \end{tabular*}
-\caption[RMs across rewordings]{FARM gives the same RM across a task's wordings on 47 of the 52 tasks with rewordings, ARM-FM on 3 of the 29 tasks where it built at least two wordings. Each count is given out of its total. The first row counts the 207 wordings of these tasks, their texts included, the indented rows split the tasks with at least two built wordings, and the other rows count the 52 tasks.}
+\caption[RMs across variations]{FARM gives the same RM for all the variations of 47 of the 52 tasks with more than one, ARM-FM for 3 of the 29 where it built at least two. The table covers these 52 tasks and their 207 variations, each task's own text included. The first row counts variations and the others count tasks, with the indented rows splitting those that have at least two variations built.}
 \label{tab:res-rewording}
 \end{table}
 
-Where FARM's RM does change, the wording leads the Generator to another accepted answer, as on tasks that forbid doing both of two things or that set steps in order. A change of this kind needs a task that accepts more than one answer, and 15 tasks do. Each rewording ran once, so these changes rest on one run per wording.
-
-Chance is measured in the thinking-level study, where each text runs three times at each level. Eleven of its tasks accept more than one answer, and these show which answer each run takes. A set is the three runs of one such task at one level, and it counts when at least two of its runs are right. In 51 of the 52 sets that count, the right runs choose the same answer (98\%, 95\% Wilson interval 90\% to 100\%). From low to max, the thinking level does not change the choice either (Appendix~\ref{app:res-choice}).
-
-\keyidea{Where a rewording changes FARM's RM, it changes to another accepted answer. Each rewording ran once, and repeated runs of one wording choose the same answer in 51 of the 52 sets.}
+% Chance is measured in the thinking-level study, where each text runs three times at each level. Eleven of its tasks accept more than one answer. A set is the three runs of one such task at one level, and it counts when at least two of its runs are right. In 51 of the 52 sets that count, the right runs choose the same answer (98\%, 95\% Wilson interval 90\% to 100\%), and the thinking level does not change the choice either (Appendix~\ref{app:res-choice}).
 
 \section{Language models and thinking levels}
 \label{sec:res-thinking}
@@ -2075,6 +2045,8 @@ Figure~\ref{fig:res-open-models} sets the open-weight models by what they need t
 \label{sec:res-learning}
 
 The two sections before look at how each method and each language model builds its RMs, with no agent trained. The RMs of Section~\ref{sec:res-built} are built to train agents, and this section asks whether an agent trained on each method's reward learns its task. One judge scores every method in the same way, with the learned rule of Section~\ref{sec:eval-learned}. The section starts from the tasks of the ARM-FM paper, which check that the rebuilt ARM-FM works as its paper reports. It then trains the 60 tasks of the benchmark, and it ends with the tasks that FARM does not learn even though its RM is right.
+
+A task whose RM was not built counts as not learned (Section~\ref{sec:eval-learned}).
 
 \subsection{The tasks of the ARM-FM paper}
 \label{sec:res-armfm-paper}
@@ -2462,16 +2434,16 @@ The main objective of this thesis is a fully automated generation of RMs from ta
 FARM's lead over ARM-FM comes mostly from tasks on which ARM-FM builds no RM. Of the 21 tasks that only FARM's agents learn, ARM-FM's RM was not built on 18. In the other direction, the 7 tasks that only ARM-FM's agents learn all sit on one level, \mbox{\env{BlockedUnlockPickup}}, where the agent moves a ball, takes a key and opens a door before it picks up a box. They name one or two of these three steps, never all three (Section~\ref{sec:res-60}). ARM-FM's RM pays for each of those steps, asked for or not, while FARM's keeps to the task and leaves little reward before the box. That difference in reward may explain these 7 tasks, but no run tests it.
 % END PICK H2H
 
-As for the RMs themselves, rewording a task seldom changes FARM's, and it changes ARM-FM's more often (Section~\ref{sec:res-clauses}). The rewordings were built and not trained, however, so this holds for the RMs and says nothing about learning.
+As for the RMs themselves, a task's variations seldom change FARM's, and change ARM-FM's more often (Section~\ref{sec:res-clauses}). Only the tasks' own texts were trained, however, so this holds for the RMs and says nothing about learning.
 
-Two things can still go wrong. First, the Generator can add a rule of its own. It did so on one rewording of a shop task, and the scripted-plan check refused the RM (Section~\ref{sec:res-farm-machines}). Second, where the wording is ambiguous, the reading the Generator takes decides the RM (Chapter~\ref{chap:limitations}).
+Two things can still go wrong. First, the Generator can add a rule of its own. It did so on one variation of a shop task, and the scripted-plan check refused the RM (Section~\ref{sec:res-farm-machines}). Second, where a task is ambiguous, the reading the Generator takes decides the RM (Chapter~\ref{chap:limitations}).
 
 % PICK SHOP: framing to confirm with the author
 In the shop, however, no agent serves an order on the 11 shop tasks of the training experiment, whether it trains on FARM's RM, on the environment's reward or on both (Section~\ref{sec:res-shop}). ARM-FM trains none of these tasks, since none of its 24 shop RMs is built and 23 of them make the start state final (Section~\ref{sec:res-armfm-machines}).
 
 This further aim, a curriculum for the shop, is met \textbf{in part}. With serving split into levels and no falling food, FARM and training with no RM both learn delivering and taking orders in every shop and cooking up to 5$\times$5. Only FARM learns cooking at 7$\times$7, and only in the shop that grows (Section~\ref{sec:res-curriculum}). Less is learned with the events. With falling food from the start, FARM learns delivering only at 3$\times$3. It learns taking orders there and in the grown shop, while training with no RM learns both in every fixed shop. When one event comes on only once the agent serves, FARM learns 8 of the 16 tasks and training with no RM 6. Both then learn delivering with the falls in every shop, and cooking with one event is learned only in the 3$\times$3 and 5$\times$5 shops. With the siren and the falls together, no method learns serving in any shop, also after the curriculum of tasks (Section~\ref{sec:res-shop}).
 
-RM size stays open as well. FARM's RMs are larger than ARM-FM's and grow with the number of clauses, so the largest are hard to read. Making them smaller is work still to do (Chapter~\ref{chap:future-work}).
+RM size stays open as well. FARM's RMs have more edges than ARM-FM's and grow with the number of clauses, so the largest are hard to read. Making them smaller is work still to do (Chapter~\ref{chap:future-work}).
 
 Table~\ref{tab:conc-summary} gathers these points as the advantages and disadvantages of FARM.
 
@@ -2482,13 +2454,13 @@ Table~\ref{tab:conc-summary} gathers these points as the advantages and disadvan
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Advantages} & \textbf{Disadvantages} \\ \midrule
-The RM follows the chosen clauses exactly and adds no step they do not state (Chapter~\ref{chap:farm}; Section~\ref{sec:res-machines}). & The model can still choose clauses that do not fit the task, and ambiguous wording decides the RM (Section~\ref{sec:res-clauses}; Chapter~\ref{chap:limitations}). \\ \midrule
-Rewording a task seldom changes its RM (Section~\ref{sec:res-clauses}). & The RMs are larger than ARM-FM's and grow with the number of clauses (Table~\ref{tab:res-size}; Chapter~\ref{chap:future-work}). \\ \midrule
+The RM follows the chosen clauses exactly and adds no step they do not state (Chapter~\ref{chap:farm}; Section~\ref{sec:res-machines}). & The model can still choose clauses that do not fit the task, and the reading of an ambiguous task decides the RM (Section~\ref{sec:res-clauses}; Chapter~\ref{chap:limitations}). \\ \midrule
+A task's variations seldom change its RM (Section~\ref{sec:res-clauses}). & The RMs have more edges than ARM-FM's and grow with the number of clauses (Table~\ref{tab:res-size}; Chapter~\ref{chap:future-work}). \\ \midrule
 Hard rules and soft preferences sit in one RM, for tasks with or without a goal, and agents try to keep the soft rules (Sections~\ref{sec:res-learning} and~\ref{sec:res-react}). & On the level where a ball blocks the door (\env{BlockedUnlockPickup}), tasks that skip steps the level needs are not learned with FARM's RMs and are with ARM-FM's (Sections~\ref{sec:res-machines} and~\ref{sec:res-learning}). \\ \midrule
 No FARM RM has a rewarding loop (Section~\ref{sec:refinement}). & Not every task is learned. In the shop no method learns serving with both the siren and the falls (Section~\ref{sec:res-shop}). \\ \midrule
 More tasks are learned than with ARM-FM's RMs or with no RM, including every step-by-step task (Section~\ref{sec:res-learning}). & A task that cannot be done is caught only in part (Section~\ref{sec:lim-anomalies}). \\ \bottomrule
 \end{tabularx}
-\caption[Advantages and disadvantages of FARM]{FARM's RMs follow the chosen clauses and have no rewarding loop, and agents learn more tasks with them. The RMs are larger, and some tasks stay unlearned. Each entry names the section that holds its evidence. The two columns are not paired row by row.}
+\caption[Advantages and disadvantages of FARM]{FARM's RMs follow the chosen clauses and have no rewarding loop, and agents learn more tasks with them. The RMs have more edges, and some tasks stay unlearned. Each entry names the section that holds its evidence. The two columns are not paired row by row.}
 \label{tab:conc-summary}
 \end{table}
 
@@ -2507,13 +2479,16 @@ The other bounds concern the tasks. FARM states tasks with the eight Declare tem
 \chapter{Future work}
 \label{chap:future-work}
 
-One study of the Results chapter still waits for data, the study of other language models, which still lacks two small open-weight models (Section~\ref{sec:res-models}). Beyond it, the five directions below go past this thesis. Each one gives what is missing today, why it matters and a first step.
+% One study of the Results chapter still waits for data, the study of other language models, which still lacks two small open-weight models (Section~\ref{sec:res-models}). Beyond it, 
+The five directions below go past this thesis. Each one gives what is missing today, why it matters and a first step.
 
 \section{Smaller RMs}
 \label{sec:fw-size}
-A FARM RM is the intersection of one automaton per clause. It is minimised by merging the states that behave the same, but it still grows with the number of clauses (Sections~\ref{sec:refinement} and~\ref{sec:lim-size}).
+A FARM RM is the intersection of one automaton per clause, and each of its states records the current state of every automaton (Section~\ref{sec:intersection}). Each clause can therefore multiply the states, and the growth can be exponential. The RM is minimised by merging the states that behave the same (Section~\ref{sec:refinement}), but it still grows with the number of clauses. On the tasks with three clauses or more, FARM's RMs have more edges than ARM-FM's (Section~\ref{sec:res-machines}).
 
-The boil task of the shop, which has six hard rules, shows this growth. Each of these rules is either waiting for its answer or not, so the RM holds one state for each combination of the six, plus the well. That gives 65 states and 10,662 transitions (Section~\ref{sec:res-shop}). The RM is already minimised giving the conditions in which it was built, so none of its states can be merged without changing what it pays.
+The boil task of the shop, which has six hard rules, shows this growth. Each of these rules is either waiting for its answer or not, so the RM holds one state for each combination of the six, plus the well. That gives 65 states and 10,662 transitions (Section~\ref{sec:res-shop}). The RM is already minimised given the conditions in which it was built, so none of its states can be merged without changing what it pays.
+
+An RM can also hold transitions that no episode ever uses, since the compiler does not know what the environment rules out. They never fire, so they do not make training worse, but they make the RM harder to read.
 
 The first step in this direction could be to measure how the size grows with the number and the kind of rules, on tasks built for that purpose. Another more direct direction is presented in the next section. 
 
@@ -2523,47 +2498,31 @@ The Generator picks clauses from eight templates whose arguments are single decl
 
 A further step is a generator that writes the $\text{LTL}_f$ formulas itself. Such a model could state negated conditions, alternatives and nested conditions. This way, it could give shorter formulas and smaller RMs, and state tasks that the templates cannot. In exchange, it would give up what the fixed catalogue gives, a known meaning, automaton and price for every clause. 
 
-For example, a shop task with a chain of four steps: every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). With the templates, the Generator states the chain link by link, as three \tmpl{Response} clauses:
-\[
-\mathrm{G}\,(a \rightarrow \mathrm{F}\,b) \;\wedge\; \mathrm{G}\,(b \rightarrow \mathrm{F}\,c) \;\wedge\; \mathrm{G}\,(c \rightarrow \mathrm{F}\,d)
-\]
-Each clause is a promise of its own, so the RM keeps one state for every combination of promises still open, 8 states and 55 transitions. A model that writes $\text{LTL}_f$ can state the chain as a single promise, with each step nested inside the one before:
-\[
-\mathrm{G}\,\bigl(a \rightarrow \mathrm{F}\,(b \wedge \mathrm{F}\,(c \wedge \mathrm{F}\,d))\bigr)
-\]
-Its RM has 4 states and 15 transitions, one with nothing owed and one for each step still owed. The reward changes with it, however. With three clauses, the RM takes three units when the chain opens and pays one back at each later step. With the single formula, it takes one unit when the chain opens and pays it back when the chain closes, with nothing in between.
+\paragraph{Example.} In a shop task every client who arrives ($a$) has the order taken ($b$), then the food prepared ($c$), then the order served ($d$). The templates state this chain link by link, as three \tmpl{Response} clauses, so the RM holds one state for each combination of clauses still waiting for their step, 8 states and 55 transitions. A model that writes $\text{LTL}_f$ can nest each step inside the one before, as $\mathrm{G}\,(a \rightarrow \mathrm{F}\,(b \wedge \mathrm{F}\,(c \wedge \mathrm{F}\,d)))$, and its RM has 4 states and 15 transitions.
 
-The rest of the pipeline should hold. Whether it does still needs testing. A first step is to ask such a model for formulas on tasks the catalogue cannot state, and to pass them through the same checks.
+The rest of the pipeline should hold, but it does still needs testing. A first step is to ask such a model for formulas on tasks the catalogue cannot state, and to pass them through the same checks.
 
 \section{A way to refuse}
 \label{sec:fw-refusal}
-The Generator's answer is a list of clauses with no way to refuse. A task it should refuse therefore ends in failed attempts, or in clauses that come close and do not say what they leave out (Section~\ref{sec:lim-anomalies}).
+The Generator's answer is a list of clauses with no way to refuse. A task that has an anomaly and should refuse therefore ends in failed attempts, or in clauses that come close and do not say what they leave out (Section~\ref{sec:lim-anomalies}).
 
-A field for a refusal, with its reason, would let the model report a task that cannot be done, a fact the environment does not declare or a wording it cannot settle. A person could then fix the task or the environment description. 
-
-The first step is to add the field  on the Generator output schema, adjust the prompt and test it on tasks built to be refused.
+A field for a refusal, with its reason, would let the model report a task that cannot be done, a fact the environment does not declare or an ambiguity it cannot settle. A person could then fix the task or the environment description. 
 
 \section{Counting}
 \label{sec:fw-counting}
 The templates count only to two, with \tmpl{ExistenceTwo}, which asks for an event at least twice (Section~\ref{sec:step1}). Beyond two, ``at least $n$ times'' needs an $\text{LTL}_f$ formula (Section~\ref{sec:fw-ltlf}) that grows with $n$. But an \textbf{unbounded} count, such as ``one kill for each zombie that enters``, cannot be stated in $\text{LTL}_f$.
 
-A count would let an RM pay for each kill up to a fixed number, with no rewarding loop. Such an RM would come closer to the reward of the zombie lanes, where the environment pays for each kill (Section~\ref{sec:res-react}). 
+% A count would let an RM pay for each kill up to a fixed number, with no rewarding loop. Such an RM would come closer to the reward of the zombie lanes, where the environment pays for each kill (Section~\ref{sec:res-react}). 
 
 The first step is to find how a count would be written as a clause and priced, if even possible at all with RMs, since their nature does not allow unbounded counting.
 
-\section{The parts inherited from ARM-FM}
-\label{sec:fw-inherited}
-The parts that FARM takes from ARM-FM unchanged, the labelling function, the state descriptions and the training, can each be improved.
+% \section{The parts inherited from ARM-FM}
+% \label{sec:fw-inherited}
+% Two parts that FARM takes from ARM-FM for the experiments could be improved, the labelling function and the state descriptions.
 
-The labelling function is one case. A model writes its code, and its Critic reads that code without seeing the labels it gives in the environment. The scripted-plan check catches some faults, such as the labelling function of one ARM-FM RM, which crashes (Table~\ref{tab:res-armfm-failures}). However, it catches them only on the plans it runs. 
+% A model writes the code of the labelling function, and a Critic reads that code without seeing the labels it gives in the environment. The scripted-plan check catches some faults, such as the crash of one ARM-FM labelling function (Table~\ref{tab:res-armfm-failures}). It catches them only on the plans it runs. A first step is a Critic that also sees the labels on sample episodes.
 
-The state descriptions are another. The agent sees its current RM state as a text embedding of that state's description, which has 768 values (Appendix~\ref{app:training-settings}). The 768 values do not reach the agent as they are. A small network of two layers first reduces them to 192. These then join the features that the agent takes from its observation. The training script of ARM-FM's first author does this \cite{armfm_code}. The paper itself does not describe the network.
-
-Even after this reduction, 192 values are many beside those of the observation. With MiniGrid's usual view of 7$\times$7 cells, the agent takes 1,024 features from its observation, so the RM state is 192 of 1,216 values, and in XLand-MiniGrid it is 192 of 448. The small network itself adds about 185,000 weights to learn. The states of one RM also have descriptions that lie close together. Closeness here is the cosine similarity of two embeddings, which is 1 when they point the same way. The mean similarity between the embedding of a state and that of its nearest state in the same RM is 0.873, over the 82 RMs with at least two states that agents trained on in the training experiment. Any two states of one RM score 0.823 on average, against 0.639 for two states of different RMs.
-
-Future work could therefore reduce the size of these embeddings and make their values tell the states of one RM apart better.
-
-For the labelling function, a first step could be a critic that also sees the labels on sample episodes. For the state descriptions, it could be a network with smaller layers or another compression technique, such as principal component analysis (PCA) or singular value decomposition (SVD). A PCA of the 2,141 distinct state embeddings of the 417 RMs that FARM and ARM-FM built in the generation experiment finds that 32 components hold 80\% of the variance of the 768 values, and about 70 hold 90\%.
+% The agent sees its current RM state as the text embedding of the state's description. A small network of two layers, taken from ARM-FM's training script \cite{armfm_code}, reduces its 768 values to 192 (Appendix~\ref{app:training-settings}). That is still a large share of what the agent sees. In MiniGrid the RM state fills 192 of 1,216 values, and in XLand-MiniGrid 192 of 448. The states of one RM are also hard to tell apart. Their cosine similarity, which is 1 when two embeddings point the same way, is 0.823 on average over the 82 RMs with two or more states that agents trained on, against 0.639 for states of different RMs. A first step is a stronger compression, such as a principal component analysis (PCA). On the 2,141 distinct state embeddings of the generation experiment, 32 components hold 80\% of the variance, and about 70 hold 90\%.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                 BIBLIOGRAFIA                                %
@@ -2760,7 +2719,7 @@ The template classes of NL2LTL cover all eight Declare templates of Table~\ref{t
 That prompt also gives the model little to choose with. It is a list of solved examples from business applications, with no definition of the templates and no description of an environment, so the model has to work out from the examples what each template means. FARM replaces it with a prompt of its own (Section~\ref{app:generator-prompt}), which changes three things:
 \begin{itemize}
     \item \textbf{All eight templates, each one defined.} The prompt gives the arguments, the meaning in plain words and the formula of every template, with \tmpl{Absence}, \tmpl{Precedence} and \tmpl{NotCoExistence} added to the five.
-    \item \textbf{How to choose among them.} A table maps the typical wordings of a task to templates, a set of rules says how to read an order of steps, and worked examples name the template that looks right and is wrong. For instance, \textit{do $a$, then $b$} is not \tmpl{Precedence}$(a,b)$ alone, which asks for nothing to happen. It also needs \tmpl{Existence}$(b)$.
+    \item \textbf{How to choose among them.} A table maps the typical phrases of a task to templates, a set of rules says how to read an order of steps, and worked examples name the template that looks right and is wrong. For instance, \textit{do $a$, then $b$} is not \tmpl{Precedence}$(a,b)$ alone, which asks for nothing to happen. It also needs \tmpl{Existence}$(b)$.
     \item \textbf{A priority for every clause.} The prompt defines hard and soft, lists the words that make a clause soft, and says that such a word covers only the part of the task it qualifies.
 \end{itemize}
 
@@ -2824,7 +2783,7 @@ In FARM, a state is final when \textbf{every hard clause is satisfied}, and only
 
 \section{The Generator prompt}
 \label{app:generator-prompt}
-The prompt of the Generator has three parts: a system prompt, a user prompt and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its $\text{LTL}_f$ formula in IBM's syntax. It states that only \tmpl{Existence} and \tmpl{ExistenceTwo} are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical wordings to templates.
+The prompt of the Generator has three parts: a system prompt, a user prompt and a catalogue of the Declare templates. The catalogue gives, for each template, its arguments, its kind (goal or rule), its meaning in English and its $\text{LTL}_f$ formula in IBM's syntax. It states that only \tmpl{Existence} and \tmpl{ExistenceTwo} are goals and that every rule holds when nothing happens. Beside the catalogue, a second table maps thirteen typical phrases to templates.
 
 The model is a general-purpose one, so it needs instructions to know what job it has to do. The system prompt gives the general ones, that is, what the work is, how to do it, what the model receives on each run and some worked examples. The user prompt is specific to a single run. It carries the task, the environment description in Markdown and, on a retry, the comments of the Critic. The propositions come from the environment description, so the same prompt serves any environment.
 
@@ -2981,7 +2940,7 @@ Text & \textit{Pick up the key, then reach the goal.} \\
 Goal & Yes \\
 Expected clauses & \tmpl{Precedence}(\texttt{has\_key}, \texttt{at\_goal}), hard: $(\neg\,\texttt{at\_goal}\ \mathrm{U}\ \texttt{has\_key}) \lor \mathrm{G}\,\neg\,\texttt{at\_goal}$ \newline \tmpl{Existence}(\texttt{at\_goal}), hard: $\mathrm{F}\,\texttt{at\_goal}$ \\
 Other accepted answer & The expected clauses plus \tmpl{Existence}(\texttt{has\_key}), all hard: $\mathrm{F}\,\texttt{has\_key}$ \\
-Rewordings & Three, such as ``Grab the key first, then make your way to the goal.'' \\
+Other variations & Three, such as ``Grab the key first, then make your way to the goal.'' \\
 Scripted plans & One that solves the task: pick up the key, open the door, go to the goal. Two wrong ones that break \tmpl{Existence}(\texttt{at\_goal}): ``Takes the key and opens the door, then waits and never reaches the goal.'' and ``Never takes the key and never reaches the goal.'' \\
 RM & Built by FARM in the generation experiment, from the expected clauses. States u0 (initial), u1, u2 (the well) and u3 (final): \newline u0 $\to$ u1, key picked up, goal not reached: $+1$ \newline u0 $\to$ u2, goal reached without the key: $-10$ \newline u0 $\to$ u3, goal reached with the key: $+12$ \newline u1 $\to$ u3, goal reached: $+11$ \\ \bottomrule
 \end{tabularx}
@@ -2998,7 +2957,7 @@ The task's environment is one of the four levels of the base group. These levels
 \end{itemize}
 \noindent The other groups reuse these levels or bring the environments presented in Section~\ref{sec:eval-cards}. The pilot group runs \env{DoorKey} and \env{UnlockPickup} on one fixed layout, and the complex group runs \env{KeyCorridor} S4R3, \env{BlockedUnlockPickup} and the service room. The forced-start levels start with a step already done, such as the key already held. In the shop, the agent can take orders, cook at the stove, serve at the counter, pick up fallen food and toggle a siren. Two environments run on timings of their own. In the box-carry group, the agent holds a box that falls by itself at a random step from 2 to 8. In the zombie lanes, the zombies walk one cell every three steps, the agent kills a zombie by moving onto it, and the tasks are about the zombies it kills or lets through.
 
-A task with several accepted answers lists the expected clauses first, and a separate check asks whether the Generator favours that answer. Six of the accepted answers were added after the Generator's outputs were read. Three are another fair reading of the task's wording, and three add a rule the task already implies, so the RM teaches the same behaviour. It compares how often the Generator picks the first-listed answer with a choice at random among the task's accepted answers (Appendix~\ref{app:res-choice}).
+A task with several accepted answers lists the expected clauses first, and a separate check asks whether the Generator favours that answer. Six of the accepted answers were added after the Generator's outputs were read. Three are another fair reading of the task's text, and three add a rule the task already implies, so the RM teaches the same behaviour. It compares how often the Generator picks the first-listed answer with a choice at random among the task's accepted answers (Appendix~\ref{app:res-choice}).
 
 The 60 tasks of the training experiment come from the 126 tasks of the task files in six ways:
 \begin{itemize}
@@ -3054,9 +3013,9 @@ Besides the learned count, each task reports two means over its runs, its judged
 
 The comparison on the tasks of the ARM-FM paper goes beyond these 60 tasks, and Section~\ref{sec:res-armfm-paper} gives its results. The paper's tasks include \env{UnlockToUnlock}, a level outside the training experiment.
 
-\section{Qualitative evaluation of the Reward Machines}
+\section{Qualitative evaluation of the RMs}
 \label{app:eval-machines}
-Some measures of the generation experiment in Section~\ref{sec:eval-machines} rest on rules that the chapter only names. This section gives them in the order of that section.
+Some measures of the generation experiment in Section~\ref{sec:eval-machines} rest on rules that the chapter only names, and this section gives them.
 
 In the model review, the reviewer, Claude Opus 5.5, reads one sheet per RM, and each sheet shows three things:
 \begin{itemize}
@@ -3068,7 +3027,14 @@ In the model review, the reviewer, Claude Opus 5.5, reads one sheet per RM, and 
 
 The thinking-level study counts more strictly on a task that asks for steps in order. Clauses that also make an earlier step a goal of its own pass the task, but they are not counted as right.
 
-In the scripted-plan check, each plan plays in the task's environment and stops at the first final state or at the well. A plan that breaks only soft rules counts as penalised when it receives a negative reward before it stops, or when it ends like the solving plan on its layout and is paid less in total. The total adds the rewards up without discount. The three more conditions that an RM with no final state must meet are:
+In the scripted-plan check, each plan plays in the task's environment, with the method's own labelling function reading every step, and stops at the first final state, at the well or at its own end. An RM passes when:
+\begin{itemize}
+    \item The solving plan does not enter the well and, when the RM has final states, ends in one;
+    \item No plan written to break a hard clause reaches a final state;
+    \item Every plan written to break only soft clauses is penalised;
+    \item The RM does not end the episode before the agent acts.
+\end{itemize}
+\noindent A plan written to break only soft clauses counts as penalised when it receives a negative reward before it stops, or when it ends like the solving plan on its layout and is paid less in total. The total adds the rewards up without discount. For an RM with no final state, the check adds an idle plan, which only waits, and three more conditions:
 \begin{itemize}
     \item An idle plan that keeps every rule does not enter the well, and both it and the solving plan end with nothing owed;
     \item A wrong or idle plan that breaks a hard rule for good ends in the well;
@@ -3133,11 +3099,11 @@ Failed, all at the scripted-plan check & 114 \\ \bottomrule
 A task may accept several answers. Table~\ref{tab:app-res-choice} measures which one the Generator picks. Its rows count three sets of runs from the thinking-level study and the generation experiment:
 \begin{itemize}
     \item \textbf{Thinking-level study}: the runs of the default pair in the study (Appendix~\ref{app:res-thinking}) on its 11 tasks with several accepted answers, three runs per task and level.
-    \item \textbf{Ordered tasks of the generation experiment}: FARM's 12 RMs of the 6 ordered tasks among the 15 tasks of Section~\ref{sec:res-clauses}, one per wording.
-    \item \textbf{Not-both and order tasks of the generation experiment}: FARM's 24 RMs of the other 9 tasks, one for each of their 9 texts and 15 rewordings. Five of these tasks have three rewordings and four have the text only.
+    \item \textbf{Ordered tasks of the generation experiment}: FARM's 12 RMs of the 6 ordered tasks among the 15 tasks of Section~\ref{sec:res-clauses}, one per variation.
+    \item \textbf{Not-both and order tasks of the generation experiment}: FARM's 24 RMs of the other 9 tasks, one for each of their 24 variations. Five of these tasks have four variations and four have their text only.
 \end{itemize}
 
-A run is right when its final clauses match an accepted answer of its task, as Section~\ref{sec:eval-built} defines it, with a stricter rule for ordered tasks. An ordered task is in the chain form when it is written as the \tmpl{Existence} of its last step plus one \tmpl{Precedence} for each pair of steps in a row (Appendix~\ref{app:implementation}). In the first row, a cell is one task at one thinking level with its three runs, and only the cells with at least two right runs count. The row on tasks whose answer changes counts the not-both and order tasks with four wordings, each wording run once.
+A run is right when its final clauses match an accepted answer of its task, as Section~\ref{sec:eval-built} defines it, with a stricter rule for ordered tasks. An ordered task is in the chain form when it is written as the \tmpl{Existence} of its last step plus one \tmpl{Precedence} for each pair of steps in a row (Appendix~\ref{app:implementation}). In the first row, a cell is one task at one thinking level with its three runs, and only the cells with at least two right runs count. The row on tasks whose answer changes counts the not-both and order tasks with four variations, each variation run once.
 
 Two points qualify the table. First, as a baseline for the first row, two right runs would agree by chance in about 27\% of the cells, assuming two accepted answers. The study also shows that, from low to max, the thinking level does not change the pick.
 
@@ -3157,13 +3123,13 @@ Cells whose right runs choose one answer & thinking-level study & 51 of 52 & 98\
 RMs in the chain form, 6 ordered tasks & generation experiment & 12 of 12 & 100\% & 76\% to 100\% \\
 Right runs in the chain form, ordered tasks & thinking-level study & 137 of 138 & 99\% & 96\% to 100\% \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{Answers on the not-both and order tasks}} \\
-Tasks whose answer changes between wordings & generation experiment & 5 of 5 & 100\% & 57\% to 100\% \\
+Tasks whose answer changes between variations & generation experiment & 5 of 5 & 100\% & 57\% to 100\% \\
 RMs that take an alternative answer & generation experiment & 8 of 24 & 33\% & 18\% to 53\% \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{First-listed answer chosen}} \\
 % PICK 13: the next two rows; cut one of them to take another option.
 RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ \bottomrule
 \end{tabular*}
-\caption[How the Generator chooses among accepted answers]{Right runs of one wording almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
+\caption[How the Generator chooses among accepted answers]{Right runs of one variation almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
 \label{tab:app-res-choice}
 \end{table}
 
@@ -3176,7 +3142,7 @@ Two changes made during development are measured here: the versions of the Gener
 
 The Generator prompt went through twelve versions, v0 to v11, measured over 2,430 runs on the tuning set. From the first version to the last, the share of ordered tasks written in the chain form rises from 52\% (22 of 42, 95\% Wilson interval 38\% to 67\%) to 81\% (68 of 84, 71\% to 88\%). That is short of the 90\% set as its target. Over the same versions, wrong RMs fall from 14\% (18 of 126 runs, 9\% to 22\%) to 12\% (31 of 252, 9\% to 17\%).
 
-Adding the compiler clues to the Critic raises the share of labelled defects that the Critic flags at its first call from 30\% (74 of 246, 95\% Wilson interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Both shares are over the same 41 defects. Without the clues every item was run six times, which gives 246, and with them once. Through the full loop of Generator and Critic on 46 tasks, right RMs rise from 77\% (213 of 276, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%). Here too, each task was run six times without the clues. With them, the count takes the first run of each task.
+Adding the compiler clues to the Critic raises the share of labelled defects that the Critic flags at its first call from 30\% (12 of 41 on average, 95\% Wilson interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Both roles ran with no thinking. Without the clues each item ran six times, and the count is the average of one run. Through the full loop of Generator and Critic on 46 tasks, right RMs rise from 77\% (35.5 of 46 on average, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%), again averaged over six runs without the clues and from one run with them.
 
 % PICK NOISE
 By a rule of thumb, a move of less than about 10 points in the chain-form share counts here as noise. For example, one prompt version scored 75.0\% and, run again an hour later, 70.2\% (63 and 59 of 84). Two other versions differ by 12 points. The changes in wrong RMs, and in right RMs through the full loop, are other measures and were not repeated.
