@@ -23,6 +23,23 @@ formula. Reading the figures:
 - A soft violation re-arms: the violated state takes the start state's edges, so each new break pays again (soft
   Absence folds into one priced loop on `u0`).
 
+## Blocks with the DFA (2026-12-03)
+
+The thesis appendix now shows one block per template instead of the two figures: a heading with the template and
+its LTLf formula, the DFA beside the hard and the soft sentence, and the two machines below. `build_blocks.py`
+writes them. It imports `build.py`, runs the same checks before writing anything, takes each DFA from
+`flat_tool.compile_dfa` (MONA's redundant first state already removed, guards reduced to the template's own
+propositions) and draws five machines more tightly so that two fit side by side. `preview-blocks.pdf` holds the
+four appendix pages, read page by page: no label overlaps a state or a neighbouring drawing, and the ink of all 24
+pictures lies inside its frame (ghostscript bounding boxes). It writes `paper/images/template-blocks/blocks.tex`
+(ready to `\input`) and, per template, `<Template>-dfa.tex`, `<Template>-hard.tex` and `<Template>-soft.tex`. The
+frame sizes are hard-coded and need measuring again after a layout change. The two figures of `build.py`
+(`paper/images/templates/all.tex`) are no longer read by the thesis.
+
+From the repository root, in `RM_RL_env` with MONA on the path (no model call):
+
+    env PYTHONPATH=app:docs/paper/results-figures:docs/paper/template-machines python -P -W ignore docs/paper/template-machines/build_blocks.py
+
 ## Settings
 
 Soft is the frozen pipeline's default: `recurrent_soft_penalty=True`, `fold_soft_absence=True`,
