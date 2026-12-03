@@ -25,7 +25,8 @@ Record closed decisions here. Do not reopen them unless the user explicitly asks
 
 - Target Python 3.13 and install editable dependencies from the exact-SHA submodules
   `dependencies/nl2ltl` and `dependencies/Flat`.
-- The existing `TFM-schema-rm-rl` repository is the public superproject. Maintained
+- The existing `FARM` repository (named `TFM-schema-rm-rl` until 2026-12-01) is the
+  public superproject. Maintained
   dependency forks are `origin`, original projects are `upstream`, and parent commits
   pin exact revisions without floating submodule branches.
 - Follow the `app/main.py`, `app/scripts/`, and `app/src/` setuptools layout used by the TFM project template.

@@ -7,8 +7,8 @@ environment (Python 3.13). Do not create another environment; the repository `.v
 incomplete and must not be used.
 
 ```bash
-git clone --recurse-submodules https://github.com/MiquelGomezCorral/TFM-schema-rm-rl.git
-cd TFM-schema-rm-rl
+git clone --recurse-submodules https://github.com/MiquelGomezCorral/FARM.git
+cd FARM
 ```
 
 ```bash

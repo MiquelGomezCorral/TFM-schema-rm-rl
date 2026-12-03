@@ -7,8 +7,8 @@ Back to the [main page](../README.md).
 FARM runs on Linux or macOS, in one Conda environment with Python 3.13.
 
 ```bash
-git clone --recurse-submodules https://github.com/MiquelGomezCorral/TFM-schema-rm-rl.git
-cd TFM-schema-rm-rl
+git clone --recurse-submodules https://github.com/MiquelGomezCorral/FARM.git
+cd FARM
 conda create --name RM_RL_env python=3.13 -y
 conda activate RM_RL_env
 uv pip install --python "$CONDA_PREFIX/bin/python" --torch-backend auto -r requirements.txt
