@@ -1808,7 +1808,7 @@ We use it to test how an agent learns a rule that it cannot always meet. Four se
 
 % To check these shares, two scripted agents play each setup over 1000 starts: one \textbf{stands still} at the start while the box falls, and the other \textbf{walks to the exit} while the box falls. Both get the share that names the setup, to within three points (Table~\ref{tab:res-box}).
 
-Each setup is trained twice: with the rule hard, a \hard{ChainResponse}(\texttt{box\_fell}, \texttt{holding\_box}) clause, where a miss breaks the task, and with the rule soft, where a miss is only penalised but can still recover. Appendix~\ref{app:res-boxcarry} says how the setups are built.
+Each setup is trained twice: with the rule hard, a \hard{ChainResponse}(\texttt{box\_fell}, \texttt{holding\_box}) clause, where a miss breaks the task, and with the rule soft, where a miss is only penalised but can still recover. Training with no RM learns only from the environment's reward, which is sparse: it pays once, when the agent reaches the exit with the box, and nothing for picking the box up. Appendix~\ref{app:res-boxcarry} says how the setups are built.
 
 \paragraph{The zombie lanes} The zombie lanes are a board of 9$\times$9 cells crossed by three lanes, with three rows of grass between one lane and the next (Figure~\ref{fig:res-lanes-env}). Zombies enter from the right side and walk along their lane to the left, and a zombie that reaches the left end gets through its lane. The further into the episode, the more zombies appear.
 
@@ -1852,7 +1852,7 @@ A last version makes the cacti hurt: an agent that steps on one is stunned for t
 \label{fig:res-shop-env}
 \end{figure}
 
-\paragraph{Levels of difficulty} To find out, the shop has five levels of difficulty, each asking for one thing more than the level before (Table~\ref{tab:res-shop}). At the first level, the agent only delivers food to each client who comes in. At the second, it also takes the client's order first, and at the third it also cooks the food before serving it. The fourth level adds the siren, and the fifth adds the falls, which makes the full shop. FARM trains each level on the RM of a shop task that holds the jobs of the level, and this RM grows from 5 states for delivering to 33 for the full shop.
+\paragraph{Levels of difficulty} To find out, the shop has five levels of difficulty, each asking for one thing more than the level before (Table~\ref{tab:res-shop}). At the first level, the agent only delivers food to each client who comes in. At the second, it also takes the client's order first, and at the third it also cooks the food before serving it. The fourth level adds the siren, and the fifth adds the falls, which makes the full shop. FARM trains each level on the RM of a shop task that holds the jobs of the level, and this RM grows from 5 states for delivering to 33 for the full shop. Training with no RM learns only from the shop's own reward, which pays \gain{$+1$} for each client served and takes \loss{$-0.5$} each time the siren is left ringing past a time limit.
 
 \begin{table}[!htb]
 \centering
@@ -1911,7 +1911,7 @@ The generation experiment asks FARM and the rebuilt ARM-FM for the same 266 RMs.
 \label{sec:res-built}
 \label{sec:res-farm-machines}
 
-An agent can train with an RM only once the RM is built, so the first count is how many RMs each method builds successfully, with no RM edited by hand. FARM \textbf{builds} 265 of the 266 RMs, 99.6\% [97.9\%, 99.9\%], and all 265 are \textbf{right}: their clauses match an accepted answer of their task (Section~\ref{sec:eval-built}). The rebuilt ARM-FM \textbf{builds} 152,$\;$ 57.1\% [51.1\%, 62.9\%]. It stores no clauses, so whether its RMs are right is not measured. Figure~\ref{fig:res-built} shows both counts, and the brackets give the 95\% Wilson interval of each share.
+An agent can train with an RM only once the RM is built, so the first count is how many RMs each method builds successfully, with no RM edited by hand. FARM \textbf{builds} 265 of the 266 RMs, 99.6\% [97.9\%, 99.9\%], and all 265 are \textbf{right}: their clauses match an accepted answer of their task (Section~\ref{sec:eval-built}). The rebuilt ARM-FM \textbf{builds} 152,$\;$ 57.1\% [51.1\%, 62.9\%]. It stores no clauses, so whether its RMs are right is not measured. Figure~\ref{fig:res-built} shows both counts, and the brackets give the 95\% confidence interval of each share.
 
 \paragraph{Rounds of Generator and Critic} Most RMs of both methods pass the Critic at the first round, yet not all. FARM needs a second round only on 3 of its 265 RMs, while ARM-FM needs more rounds on 20 of its 152. Why these rounds were needed, and why some RMs were not built, is given below for each method.
 
@@ -2088,7 +2088,7 @@ Fewer than two variations built & 0 of 52 & 23 of 52 \\ \bottomrule
 \label{tab:res-rewording}
 \end{table}
 
-% Chance is measured in the thinking-level study, where each text runs three times at each level. Eleven of its tasks accept more than one answer. A set is the three runs of one such task at one level, and it counts when at least two of its runs are right. In 51 of the 52 sets that count, the right runs choose the same answer (98\%, 95\% Wilson interval 90\% to 100\%), and the thinking level does not change the choice either (Appendix~\ref{app:res-choice}).
+% Chance is measured in the thinking-level study, where each text runs three times at each level. Eleven of its tasks accept more than one answer. A set is the three runs of one such task at one level, and it counts when at least two of its runs are right. In 51 of the 52 sets that count, the right runs choose the same answer (98\%, 95\% confidence interval 90\% to 100\%), and the thinking level does not change the choice either (Appendix~\ref{app:res-choice}).
 
 \section{Language models and thinking levels}
 \label{sec:res-thinking}
@@ -2164,12 +2164,14 @@ But in general, it could be said that Farm is not constrained to the models we s
 \section{Learning with the RMs}
 \label{sec:res-learning}
 
-Now that the RMs are built, we train agents on them to see whether they learn their tasks. In short, FARM's RMs teach the agents most of the tasks, ARM-FM's teach fewer, mostly because many of them were never built, and training with no RM learns the fewest. We start with the tasks of the ARM-FM paper, then train the 60 tasks of the benchmark, and end with the tasks that FARM does not learn even though its RM is right.
+Now that the RMs are built, we train agents on them to see whether they learn their tasks. We start with the tasks of the ARM-FM paper, then train the 60 tasks of the benchmark, and end with the tasks that FARM does not learn even though its RM is right.
 
 \subsection{The tasks of the ARM-FM paper}
 \label{sec:res-armfm-paper}
 
-To check that the rebuilt ARM-FM learns as its paper reports, we first train the three methods on tasks of that paper. Table~\ref{tab:res-armfm-paper} gives the judged success of each method beside the values of the paper, which trains with another learner and reports another measure, so its values serve only as a reference. In MiniGrid the \env{DoorKey} tasks differ in the size and the layout of the level, BabyAI adds \env{UnlockToUnlock}, and in XLand-MiniGrid the tasks differ in how many of them one agent learns at once, or in whether it is judged on one it never trained on.
+To check that the rebuilt ARM-FM learns as its paper reports, we first train the three methods on tasks of that paper. Table~\ref{tab:res-armfm-paper} gives the judged success of each method beside the values of the paper. 
+
+Experiments in MiniGrid, the \env{DoorKey} tasks, go with different sizes and layouts of the level, BabyAI adds \env{UnlockToUnlock}, and in XLand-MiniGrid the tasks they increse difficulty in how many of things one agent learns at once, and at the last one it is judged on one it never trained on.
 
 \begin{table}[H]
 \centering
@@ -2187,19 +2189,19 @@ To check that the rebuilt ARM-FM learns as its paper reports, we first train the
 \env{UnlockToUnlock} & $\approx$0.97 & 0.95 & 0.99 & 0.00 \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{XLand-MiniGrid}} \\
 First task, alone & $\approx$0.88 & 0.77 & 0.85 & 0.75 \\
-Second task, alone & -- & 0.77 & 0.82 & 0.69 \\
+% Second task, alone & -- & 0.77 & 0.82 & 0.69 \\
 Mix of three tasks & $\approx$0.80 & 0.52 to 0.61 & 0.80 to 0.81 & 0.14 to 0.22 \\
 Mix of five tasks & $\approx$0.96 & 0.09 to 0.31 & 0.61 to 0.80 & 0.01 to 0.08 \\
 Second task, zero-shot & shown solved & 0.58 & 0.69 & 0.02 \\ \midrule
 Tasks learned, of 16 & -- & 6 & 11 & 3 \\ \bottomrule
 \end{tabular*}
-\caption[The tasks of the ARM-FM paper]{The paper's values ($\approx$) are read by eye from its figures, and -- marks a task the paper does not report. The other columns give the mean judged success over three runs, and over eight for FARM and for ARM-FM on \env{DoorKey} 16$\times$16 fixed. On a fixed layout a run is judged on one episode, so it scores 0 or 1. A mix gives the range over its tasks, and the paper one value. Zero-shot trains one agent on two tasks that are not in the table and judges it on the second task of the table, which it never saw, and Appendix~\ref{app:res-armfm-paper} describes each task, the first being X1 and the second ZC. The last row counts the tasks learned, by their runs that pass and not by their mean (Section~\ref{sec:eval-learned}), each task of a mix counted apart and the zero-shot row left out.}
+\caption[The tasks of the ARM-FM paper]{The paper's values ($\approx$) are read by eye from its figures. The other columns give the mean judged success over three runs. A mix gives the range over its tasks, and the paper one value. The last row counts the tasks learned, by their runs that pass.}
 \label{tab:res-armfm-paper}
 \end{table}
 
-On MiniGrid and BabyAI, the rebuilt ARM-FM learns all six tasks, as FARM does, while training with no RM only learns the three small \env{DoorKey} levels. The largest gap in the rebuild's favour is on \env{DoorKey} 16$\times$16 with new layouts, where the rebuild reaches 0.89 while the paper stays near 0.03 even after 10M steps of its own training. Since the learner and the measure differ, this gap does not show that the rebuild does better than the paper, only that it learns the task.
+On MiniGrid and BabyAI, the rebuilt ARM-FM and FARM do learn all six tasks, while training with no RM only learns the three small \env{DoorKey} levels. The largest gap in the rebuild's favour is on \env{DoorKey} 16$\times$16 with new layouts, where the rebuild reaches 0.89 while the paper stays near 0.03 even after 10M steps of its own training. Since the learner and the measure differ, this gap does not show that the rebuild does better than the paper, only that it learns the task.
 
-On XLand-MiniGrid, on the other hand, the rebuild falls short of its paper as soon as one agent learns several tasks at once, most of all in the mix of five tasks, and the runs do not show why. FARM is at or above the rebuild on every row and learns the most tasks of the table, although it does not solve the mixes either. Thus, the rebuilt ARM-FM serves as a baseline on MiniGrid and BabyAI, while on XLand-MiniGrid FARM's lead is a lead over this rebuild, not over the paper's results.
+On XLand-MiniGrid, on the other hand, the rebuild falls short of its paper as soon as one agent learns several tasks at once, most of all in the mix of five tasks. The likely reason is training time. Every run there trains for 5M steps, as in the paper, and a mix shares them among its tasks. With our settings this seems too little for the rebuild, which is still improving in most of its mix runs when training ends. FARM is at or above the rebuild on every row and learns the most tasks of the table, although it does not solve the mixes either. Thus, the rebuilt ARM-FM serves as a baseline on MiniGrid and BabyAI, while on XLand-MiniGrid FARM's lead is a lead over this rebuild, not over the paper's results.
 
 \subsection{The 60 tasks}
 \label{sec:res-60}
@@ -2239,14 +2241,14 @@ Counting the tasks each method learns does not say whether the two methods learn
 \label{tab:res-h2h}
 \end{table}
 
-FARM learns 21 tasks that ARM-FM does not, and on 18 of them ARM-FM's RM was not built. Of ARM-FM's 27 RMs not built, 9 still let the agent act, and a side test that trains them anyway learns 7 more tasks, which would only raise ARM-FM from 29 to 36, still below FARM's 43. ARM-FM, on the other hand, learns 7 tasks that FARM does not, all on the same level, which Section~\ref{sec:res-not-enough} explains.
+FARM learns 21 tasks that ARM-FM does not, and on 18 of them ARM-FM's RM was not built. ARM-FM, on the other hand, learns 7 tasks that FARM does not, all on the same level, which Section~\ref{sec:res-not-enough} explains.
 
-\paragraph{Soft rules} Since soft rules never decide whether an episode succeeds (Section~\ref{sec:eval-learned}), what matters here is how the agents treat them, whether they break them or leave them unmet. On the 20 tasks with at least one soft rule, the three methods behave quite differently:
+\paragraph{Soft rules} Since soft rules never decide whether an episode succeeds (Section~\ref{sec:eval-learned}), what matters here is how the agents treat them, whether they break them or leave them unmet. A third of the 60 tasks have at least one soft rule, and of those some have only soft rules. On them, the three methods behave quite differently:
 
 \begin{itemize}
-    \item FARM's agents learn all eight tasks that have only soft rules, and break no soft rule on 14 of the 20. Of the six where they do, four are zombie-lane tasks, where the environment itself sets the rules off (Section~\ref{sec:res-react}), and the last two have a soft rule that sets an order, which they break as often as the agents trained with no RM. They also leave a soft rule unmet on one task with a goal, in two of its three runs, and still learn the task.
-    \item ARM-FM did not build the RM of 12 of these tasks, so they were left out of its training. It learns the other eight, and there its agents break the soft rules as seldom as FARM's, and the order rule even less often.
-    \item Training with no RM follows only the environment's reward, which knows nothing of the rules. Its agents therefore leave unmet, in every episode, the soft rules that ask for something to happen, on six tasks, and two of them have only soft rules, so it does not learn them.
+    \item \textbf{FARM} in general, learns every task that has only soft rules, the agents braek none. However, two small exceptions appear, both where the agents sometimes leave a soft rule unmet while still solving the task's goal. They get to the \textit{goal} without doing an extra step, like not flipping a switch before reaching the exit.
+    \item \textbf{ARM-FM} has another problem, it did not build the RM of most of these tasks, so they were left out of its training. Now, it learns all those it build while barely breaking a soft rule. Yet, as FARM, they still leave here and there some soft rules unmet while still solving the task's goal.
+    \item \textbf{Training with no RM} is a complitely different history. Given that it follows only the environment's reward, and that it knows nothing of the rule, its agents leave it unmet in every episode, and it does not learn the tasks.
 \end{itemize}
 
 \noindent Appendix~\ref{app:res-soft} gives the soft rules broken and left unmet on every task outside the zombie lanes, and Appendix~\ref{app:res-lanes} those of the lanes.
@@ -2254,20 +2256,24 @@ FARM learns 21 tasks that ARM-FM does not, and on 18 of them ARM-FM's RM was not
 \subsection{A right RM is not enough}
 \label{sec:res-not-enough}
 
-FARM builds a right RM for every one of the 60 tasks, and still its agents do not learn 17 of them. Nine of them, the eight shop tasks with a serving rule and one box-carry task, ask the agent to react to events, and Section~\ref{sec:res-react} turns to them. The other eight, together with a few side tests, point to three things that also matter for whether an agent learns:
+FARM builds a right RM for every one of the 60 tasks, and still its agents do not learn 17 of them. The first nine of them, ask the agent to react to events, Section~\ref{sec:res-react} talks about these tasks. Here we talk about the other eight, which together with a few side tests, point to three things that also matter for whether an agent learns:
 
 \begin{itemize}
-    \item \textbf{The reward before the goal.} As Section~\ref{sec:res-machines} showed, FARM's RM pays only the steps the task names, while ARM-FM's chain also pays the steps of the level that the task leaves out. Keeping to the task avoids paying for what it does not ask, but it can leave the agent without reward on the way. The seven tasks that only ARM-FM learns sit on the \env{BlockedUnlockPickup} level, where three steps come before the box, and each task names only one or two of them. FARM's RM therefore leaves some or all of the way to the box without reward, and its agents almost never reach the box, while on the same level they learn the tasks that name every step (Appendix~\ref{app:res-controls}), which suggests that the missing reward is the cause, although no run isolates it.
+    \item \textbf{The reward before the goal.} As Section~\ref{sec:res-machines} showed, FARM's RM pays only the steps the task names, while ARM-FM's chain also pays the steps of the level that the task leaves out. Keeping to the task avoids paying for what it does not ask, but it can leave the agent without reward on the way. 
+    
+    As evidence, we have that the seven tasks that only ARM-FM learns sit on the \env{BlockedUnlockPickup} level, where three steps come before the \texttt{box}, and each task names only one or two of them. 
+    
+    FARM's RM therefore leaves some or all of the way to the box without reward, and its agents almost never reach the box, while on the same level, if provied with all the substeps they learn the tasks. All suggests that the missing reward is the cause, although no run isolates it.
     \item \textbf{The training time.} One task only needs more training. With three times the steps, 4.5M instead of 1.5M, FARM's agents learn the one forced-start task, whose first step is already done, with a judged success of 0.80 to 0.85 against 0.55 to 0.67 before, while one of the \env{BlockedUnlockPickup} tasks stays unlearned even then.
     \item \textbf{The size of the environment.} FARM learns \env{KeyCorridor} with rooms of size 4, those of the 60 tasks, and of size 3, but not with rooms of size 5 or 6.
 \end{itemize}
 
-A right RM states what the task asks, but whether an agent learns it can also depend on how much the RM pays on the way to the goal, how long the agent trains and how large the environment is.
+A right RM states what the task asks, but whether an agent learns it can also depend on how much the RM pays on the way to the goal, how long the agent trains and how large the environment is. This is, settings and spatial complexity can also matter.
 
 \section{Reacting to events}
 \label{sec:res-react}
 
-The last experiments test how well FARM's RMs, which are already right, teach an agent to react to events it does not cause, in the three environments of Section~\ref{sec:eval-armfm-paper}: a falling box, the zombie lanes and the shop.
+The last experiments test how well FARM's RMs, which are already right, teach an agent to react to events it does not cause in the three environments: a falling box, the zombie lanes and the shop.
 
 \subsection{A falling box}
 \label{sec:res-box}
@@ -2292,9 +2298,9 @@ The falling box asks whether an agent learns a rule that it cannot always meet, 
 \label{tab:res-box}
 \end{table}
 
-\paragraph{With the rule hard} A single miss fails the episode, so an episode can be solved only when every fall in it can be picked up. In the 75\%, 50\% and 25\% setups, the first fall can be picked up in only 70, 53 and 29 of the 100 judged episodes, whatever the agent does, so no agent can reach the success of 0.8 that a run needs to pass (Section~\ref{sec:eval-learned}). An agent that carries the box all the way also meets a second fall in almost half of the episodes, and can solve about 62, 41 and 21 of the 100. In these three setups, a run therefore passes when it solves at least 80\% of the episodes in which it meets no fall that it cannot pick up.
+\paragraph{With the rule hard} A single miss fails the episode, so an episode can be solved only when every fall in it can be picked up. In the 75\%, 50\% and 25\% setups, the first fall can be picked up in only 70, 53 and 29 of the 100 judged episodes, whatever the agent does, so no agent can reach the success of 0.8 that a run needs to pass (Section~\ref{sec:eval-learned}). An agent that carries the box all the way also meets a second fall in almost half of the episodes, and can solve about 62, 41 and 21 of the 100. In these three setups, \textbf{a run therefore passes when it solves at least 80\% of the episodes that it can solve}, those in which it meets no fall that it cannot pick up.
 
-Counted this way, \textbf{the fewer falls can be picked up, the fewer methods learn the task}. All three learn it in the 100\% and 75\% setups, ARM-FM and training with no RM in the 50\% setup, and only training with no RM in the 25\% setup. The misses are not what sets the methods apart, since every agent picks up the falls that it can, all but one of 1774 in these runs. What sets them apart is what the agent does with the box afterwards. Training with no RM solves every episode that can be solved, in all its runs. FARM does so in two of its three runs in the 75\% setup, in one in the 50\% setup and in none in the 25\% setup, and its other runs solve no episode: their agents pick the box up after the first fall when they can, but then put it down and walk to the exit without it. This spares them a second fall, but it fails the task. ARM-FM lies in between, and in the runs that it loses the agents stall until the episode runs out of time.
+Counted this way, \textbf{the fewer falls can be picked up, the fewer methods learn the task}. All three learn it in the 100\% and 75\% setups, ARM-FM and training with no RM in the 50\% setup, and only training with no RM in the 25\% setup. The misses are not what sets the methods apart, since every agent picks up the falls that it can, all but one of 1774 in these runs. What sets them apart is what the agent does with the box afterwards. Training with no RM solves every episode that can be solved, in all its runs. FARM does so in two of its three runs in the 75\% setup, in one in the 50\% setup and in none in the 25\% setup, and its other runs solve no episode: their agents pick the box up after the first fall when they can, but then put it down and walk to the exit without it. This spares them a second fall, but it fails the task. FARM's RM pays for this choice: reaching the exit without the box earns \gain{$+1$}, against \gain{$+12$} with the box and \loss{$-10$} for a miss, so leaving the box is a small reward that a second fall cannot take away. ARM-FM lies in between, and in the runs that it loses the agents stall until the episode runs out of time. That training with no RM solves them all is expected, since its reward is sparse: the environment pays only for reaching the exit with the box, so a fall that the next move cannot pick up costs its agents nothing, and they pick the box up and go on.
 
 \paragraph{With the rule soft} With the rule soft, a miss does not end the episode, so the agent can still pick the box up and carry it out. A miss only costs \loss{$-1$} in FARM's RM, and nothing in ARM-FM's. \textbf{All three methods then learn the task in every setup}, even where only a quarter of the falls can be picked up. Only three of the runs fail, one of FARM, in the 50\% setup, and two of ARM-FM, in the 50\% and 100\% setups. Training with no RM does not see the rule, so its agents are those of the hard tasks judged by the soft rule, and their success shows that an agent can recover after a miss rather than what an RM adds.
 
@@ -2414,13 +2420,13 @@ The shop thus shows that, when a task asks for several things at once, an agent 
 \chapter{Conclusions}
 \label{chap:conclusions}
 
-The main objective of this thesis is a fully automated generation of RMs from tasks stated in plain language, on which agents learn the tasks. A further aim of the thesis is a curriculum for the shop. FARM addresses the main objective by changing one step of ARM-FM, the generation of the RM. A language model writes the task as clauses from a fixed catalogue of templates, each hard or soft, and fixed tools then compile the clauses into the RM and set the reward of each transition.
+The main objective of this thesis is a fully automated generation of RMs from tasks stated in plain language, on which agents learn the tasks. FARM addresses it by changing one step of ARM-FM, the generation of the RM. A language model writes the task as clauses from a fixed catalogue of templates, each hard or soft, and fixed tools then compile the clauses into the RM and set the reward of each transition.
 
 \keyidea{The RM follows the chosen clauses by construction, but whether the clauses say what the person meant rests on the Generator and its Critic.}
 
 \noindent The main objective is \textbf{met}. No RM was edited by hand, and FARM builds 265 of the 266 RMs asked for (99.6\%, Section~\ref{sec:res-built}). Agents also learn more tasks with these RMs than in the other two methods. Of the 60 tasks of the training experiment, they learn:
 \begin{itemize}
-    \item 43 of 60 (72\%, 95\% Wilson interval 59\% to 81\%) with FARM's RMs;
+    \item 43 of 60 (72\%, 95\% confidence interval 59\% to 81\%) with FARM's RMs;
     \item 29 of 60 (48\%, 36\% to 61\%) with the RMs of the rebuilt ARM-FM;
     \item 23 of 60 (38\%, 27\% to 51\%) with no RM.
 \end{itemize}
@@ -2430,14 +2436,14 @@ The main objective of this thesis is a fully automated generation of RMs from ta
 FARM's lead over ARM-FM comes mostly from tasks on which ARM-FM builds no RM. Of the 21 tasks that only FARM's agents learn, ARM-FM's RM was not built on 18. In the other direction, the 7 tasks that only ARM-FM's agents learn all sit on one level, \mbox{\env{BlockedUnlockPickup}}, where the agent moves a ball, takes a key and opens a door before it picks up a box. They name one or two of these three steps, never all three (Section~\ref{sec:res-not-enough}). ARM-FM's RM pays for each of those steps, asked for or not, while FARM's keeps to the task and leaves little reward before the box. That difference in reward may explain these 7 tasks, but no run tests it.
 % END PICK H2H
 
-As for the RMs themselves, a task's variations seldom change FARM's, and change ARM-FM's more often (Section~\ref{sec:res-clauses}). Only the tasks' own texts were trained, however, so this holds for the RMs and says nothing about learning.
+As for the RMs themselves, a task's variations barely change FARM's, and change ARM-FM's more often (Section~\ref{sec:res-clauses}). Only the tasks' own texts were trained, however, so this holds for the RMs and says nothing about learning.
 
 Two things can still go wrong. First, the Generator can add a rule of its own. It did so on one variation of a shop task, and the scripted-plan check refused the RM (Section~\ref{sec:res-farm-machines}). Second, where a task is ambiguous, the reading the Generator takes decides the RM (Chapter~\ref{chap:limitations}).
 
 % PICK SHOP: framing to confirm with the author
 In the shop, however, no agent serves an order on the 11 shop tasks of the training experiment, whether it trains on FARM's RM, on the environment's reward or on both (Section~\ref{sec:res-60} and Appendix~\ref{app:res-shop}). ARM-FM trains none of these tasks, since none of its 24 shop RMs is built and 23 of them make the start state final (Section~\ref{sec:res-armfm-machines}).
 
-This further aim, a curriculum for the shop, is met \textbf{in part}. With serving split into levels and no falling food, FARM and training with no RM both learn delivering and taking orders in every shop and cooking up to 5$\times$5. Only FARM learns cooking at 7$\times$7, and only in the shop that grows (Section~\ref{sec:res-curriculum}). Less is learned with the events. With falling food from the start, FARM learns delivering only at 3$\times$3. It learns taking orders there and in the grown shop, while training with no RM learns both in every fixed shop (Appendix~\ref{app:res-shop}). When one event comes on only once the agent serves, FARM learns 8 of the 16 tasks and training with no RM 6. Both then learn delivering with the falls in all four shops, and cooking with one event is learned only in the 3$\times$3 and 5$\times$5 shops. With the siren and the falls together, no method learns serving in any shop, also after the curriculum of tasks (Section~\ref{sec:res-shop}).
+The shop thus shows that an RM alone is not enough in every environment, and that another method may be needed beside it. We tried one such method, a curriculum, and it works \textbf{in part}. With serving split into levels and no falling food, FARM and training with no RM both learn delivering and taking orders in every shop and cooking up to 5$\times$5. Only FARM learns cooking at 7$\times$7, and only in the shop that grows (Section~\ref{sec:res-curriculum}). Less is learned with the events. With falling food from the start, FARM learns delivering only at 3$\times$3. It learns taking orders there and in the grown shop, while training with no RM learns both in every fixed shop (Appendix~\ref{app:res-shop}). When one event comes on only once the agent serves, FARM learns 8 of the 16 tasks and training with no RM 6. Both then learn delivering with the falls in all four shops, and cooking with one event is learned only in the 3$\times$3 and 5$\times$5 shops. With the siren and the falls together, no method learns serving in any shop, also after the curriculum of tasks (Section~\ref{sec:res-shop}).
 
 RM size stays open as well. FARM's RMs have more edges than ARM-FM's and grow with the number of clauses, so the largest are hard to read. Making them smaller is work still to do (Chapter~\ref{chap:future-work}).
 
@@ -2451,7 +2457,7 @@ Table~\ref{tab:conc-summary} gathers these points as the advantages and disadvan
 \toprule
 \textbf{Advantages} & \textbf{Disadvantages} \\ \midrule
 The RM follows the chosen clauses exactly and adds no step they do not state (Chapter~\ref{chap:farm}; Section~\ref{sec:res-machines}). & The model can still choose clauses that do not fit the task, and the reading of an ambiguous task decides the RM (Section~\ref{sec:res-clauses}; Chapter~\ref{chap:limitations}). \\ \midrule
-A task's variations seldom change its RM (Section~\ref{sec:res-clauses}). & The RMs have more edges than ARM-FM's and grow with the number of clauses (Table~\ref{tab:res-size}; Chapter~\ref{chap:future-work}). \\ \midrule
+A task's variations barely change its RM (Section~\ref{sec:res-clauses}). & The RMs have more edges than ARM-FM's and grow with the number of clauses (Table~\ref{tab:res-size}; Chapter~\ref{chap:future-work}). \\ \midrule
 Hard rules and soft preferences sit in one RM, for tasks with or without a goal, and agents try to keep the soft rules (Sections~\ref{sec:res-learning} and~\ref{sec:res-react}). & On the level where a ball blocks the door (\env{BlockedUnlockPickup}), tasks that skip steps the level needs are not learned with FARM's RMs and are with ARM-FM's (Sections~\ref{sec:res-machines} and~\ref{sec:res-learning}). \\ \midrule
 No FARM RM has a rewarding loop (Section~\ref{sec:refinement}). & Not every task is learned. In the shop no method learns serving with both the siren and the falls (Section~\ref{sec:res-shop}). \\ \midrule
 More tasks are learned than with ARM-FM's RMs or with no RM, including every step-by-step task (Section~\ref{sec:res-learning}). & A task that cannot be done is caught only in part (Section~\ref{sec:lim-anomalies}). \\ \bottomrule
@@ -3112,7 +3118,7 @@ Second, random choice among the accepted answers gives 48\% of the RMs of the 15
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrl@{}}
 \toprule
-\textbf{Measure} & \textbf{Runs} & \textbf{Count} & \textbf{Share} & \shortstack[l]{\textbf{95\% Wilson}\\\textbf{interval}} \\ \midrule
+\textbf{Measure} & \textbf{Runs} & \textbf{Count} & \textbf{Share} & \shortstack[l]{\textbf{95\%}\\\textbf{interval}} \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{Same answer in repeated runs}} \\
 Cells whose right runs choose one answer & thinking-level study & 51 of 52 & 98\% & 90\% to 100\% \\ \midrule
 \multicolumn{5}{@{}l}{\textbf{Ordered tasks in the chain form}} \\
@@ -3125,7 +3131,7 @@ RMs that take an alternative answer & generation experiment & 8 of 24 & 33\% & 1
 % PICK 13: the next two rows; cut one of them to take another option.
 RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ \bottomrule
 \end{tabular*}
-\caption[How the Generator chooses among accepted answers]{Right runs of one variation almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs.}
+\caption[How the Generator chooses among accepted answers]{Right runs of one variation almost always give one answer. Ordered tasks take the chain form. The first-listed answer is chosen in more than half of the RMs. The last column gives the 95\% confidence interval of each share.}
 \label{tab:app-res-choice}
 \end{table}
 
@@ -3136,9 +3142,9 @@ RMs of the 15 tasks & generation experiment & 24 of 36 & 67\% & 50\% to 80\% \\ 
 
 Two changes made during development are measured here: the versions of the Generator prompt, and the compiler clues added to the Critic.
 
-The Generator prompt went through twelve versions, v0 to v11, measured over 2,430 runs on the tuning set. From the first version to the last, the share of ordered tasks written in the chain form rises from 52\% (22 of 42, 95\% Wilson interval 38\% to 67\%) to 81\% (68 of 84, 71\% to 88\%). That is short of the 90\% set as its target. Over the same versions, wrong RMs fall from 14\% (18 of 126 runs, 9\% to 22\%) to 12\% (31 of 252, 9\% to 17\%).
+The Generator prompt went through twelve versions, v0 to v11, measured over 2,430 runs on the tuning set. From the first version to the last, the share of ordered tasks written in the chain form rises from 52\% (22 of 42, 95\% confidence interval 38\% to 67\%) to 81\% (68 of 84, 71\% to 88\%). That is short of the 90\% set as its target. Over the same versions, wrong RMs fall from 14\% (18 of 126 runs, 9\% to 22\%) to 12\% (31 of 252, 9\% to 17\%).
 
-Adding the compiler clues to the Critic raises the share of labelled defects that the Critic flags at its first call from 30\% (12 of 41 on average, 95\% Wilson interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Both roles ran with no thinking. Without the clues each item ran six times, and the count is the average of one run. Through the full loop of Generator and Critic on 46 tasks, right RMs rise from 77\% (35.5 of 46 on average, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%), again averaged over six runs without the clues and from one run with them.
+Adding the compiler clues to the Critic raises the share of labelled defects that the Critic flags at its first call from 30\% (12 of 41 on average, 95\% confidence interval 25\% to 36\%) to 56\% (23 of 41, 41\% to 70\%). The measure covers 38 items: 28 wrong clause sets holding 41 defects, and 10 right ones. Both roles ran with no thinking. Without the clues each item ran six times, and the count is the average of one run. Through the full loop of Generator and Critic on 46 tasks, right RMs rise from 77\% (35.5 of 46 on average, 72\% to 82\%) to 85\% (39 of 46, 72\% to 92\%), again averaged over six runs without the clues and from one run with them.
 
 % PICK NOISE
 By a rule of thumb, a move of less than about 10 points in the chain-form share counts here as noise. For example, one prompt version scored 75.0\% and, run again an hour later, 70.2\% (63 and 59 of 84). Two other versions differ by 12 points. The changes in wrong RMs, and in right RMs through the full loop, are other measures and were not repeated.
@@ -3148,7 +3154,7 @@ By a rule of thumb, a move of less than about 10 points in the chain-form share 
 \section{Thinking level, values per model and level}
 \label{app:res-thinking}
 
-Section~\ref{sec:res-thinking} sets the default pair beside Haiku 5.5, GPT-6 Luna and eight open-weight models, and Table~\ref{tab:res-llms} gives the count of right RMs and the median time of a run for each model and thinking level. Table~\ref{tab:app-res-thinking} gives the share of right RMs of each, with its 95\% Wilson interval.
+Section~\ref{sec:res-thinking} sets the default pair beside Haiku 5.5, GPT-6 Luna and eight open-weight models, and Table~\ref{tab:res-llms} gives the count of right RMs and the median time of a run for each model and thinking level. Table~\ref{tab:app-res-thinking} gives the share of right RMs of each, with its 95\% confidence interval.
 
 \begin{table}[H]
 \centering
@@ -3172,7 +3178,7 @@ Gemma 4 12B & 23\% (17--31) & -- & -- & 80\% (73--86) & -- \\
 gpt-oss-20b & -- & 48\% (40--56) & 59\% (51--67) & 67\% (58--74) & -- \\
 Llama 3.1 8B & 5\% (2--10) & -- & -- & -- & -- \\ \bottomrule
 \end{tabularx}
-\caption[Share of right RMs per model and level]{The models called through a provider or run on the cluster reach 91\% to 100\% right RMs at their best level, and those on the PC 5\% to 80\% at their best level. Each cell gives the share of right RMs of 138 runs (46 texts, three runs each), with its 95\% Wilson interval in brackets. The models sit in the groups and order of Table~\ref{tab:res-llms}, which gives the counts and the times. A dash marks a level that the model, or the tool that calls it, does not offer. Haiku 5.5 at max ran in two sessions, since a usage limit stopped it after 37 runs.}
+\caption[Share of right RMs per model and level]{The models called through a provider or run on the cluster reach 91\% to 100\% right RMs at their best level, and those on the PC 5\% to 80\% at their best level. Each cell gives the share of right RMs of 138 runs (46 texts, three runs each), with its 95\% confidence interval in brackets. The models sit in the groups and order of Table~\ref{tab:res-llms}, which gives the counts and the times. A dash marks a level that the model, or the tool that calls it, does not offer. Haiku 5.5 at max ran in two sessions, since a usage limit stopped it after 37 runs.}
 \label{tab:app-res-thinking}
 \end{table}
 
@@ -3212,9 +3218,9 @@ The seven tasks are \card{cx-goal-one-rule}, \card{tpl-absence-1-goal}, \card{tp
 \section{Box-carry tasks}
 \label{app:res-boxcarry}
 
-In the box-carry environments a box falls into a cell next to the agent, and the task asks the agent to pick it up again. Five tasks run in these environments. All three methods learn \card{cx-box-carry}, \card{tpl-chain-response-1-goal-carry} and \card{tpl-chain-response-1-nogoal-carry}, with a judged success of 1.00 on every run. On \card{tpl-chain-response-1-goal-carry}, a fall turns the agent to face the box. The tasks \card{tpl-chain-response-1-goal-carry-backturn} and \card{tpl-chain-response-1-goal-carry-noturn} have the text of \card{tpl-chain-response-1-goal-carry} (Table~\ref{tab:app-res-boxcarry}). On the first, a box that falls behind turns the agent only to its side. On the second, the agent keeps its direction after a fall, so some falls cannot be picked up at the next move. On this task, the agents also drop the box when the first fall can be picked up. The runs do not show why.
+In the box-carry environments a box falls into a cell next to the agent, and the task asks the agent to pick it up again. Five tasks run in these environments. All three methods learn \card{cx-box-carry}, \card{tpl-chain-response-1-goal-carry} and \card{tpl-chain-response-1-nogoal-carry}, with a judged success of 1.00 on every run. On \card{tpl-chain-response-1-goal-carry}, the next move can pick up every fall. The tasks \card{tpl-chain-response-1-goal-carry-backturn} and \card{tpl-chain-response-1-goal-carry-noturn} have the text of \card{tpl-chain-response-1-goal-carry}, but in them the box does not always land where the next move can pick it up (Table~\ref{tab:app-res-boxcarry}). On the first, FARM's agents still pick up every fall. On the second no agent can: the first fall can be picked up in at most 78 of the 100 judged episodes of a run, so no run reaches the success of 0.8 that it needs to pass. FARM's agents then do what they do in the setups of Table~\ref{tab:res-box}: they pick the box up after the first fall when they can, put it down and walk to the exit without it. A bar that an agent can reach does not change this. The most that any run solves on this task is 78 of its 100 judged episodes, so a run would need 63 of them to pass, and only one does: one run of ARM-FM solves 78, its other two and the three of FARM solve none, and the three of training with no RM solve 35 each. The task therefore counts as not learned for all three methods. Counted instead as in Section~\ref{sec:res-box}, over the episodes in which a run meets no fall that it cannot pick up, training with no RM would pass, since each of its runs solves all 35 of them. We do not count it so here because, unlike in the setups of Table~\ref{tab:res-box}, whether a fall can be picked up depends on what the agent does: the first fall can be picked up in 78 episodes for FARM and ARM-FM, and in 49 for training with no RM.
 
-Table~\ref{tab:res-box} names each setup after the share of falls that the next move can pick up. The 100\% setup is \card{tpl-chain-response-1-goal-carry}. The other three are tasks outside the 60 with the same text, \cardid{tpl-chain-response-1-goal-carry-p75}, \cardid{tpl-chain-response-1-goal-carry-half} and \cardid{tpl-chain-response-1-goal-carry-p25}. In them, a fall turns the agent to face the box with odds of 75\%, 50\% or 25\%, and otherwise leaves the box at its side, one turn short of the pick-up. The soft tasks are \cardid{tpl-chain-response-soft-1-goal-carry} and its copies \cardid{tpl-chain-response-soft-1-goal-carry-p75}, \cardid{tpl-chain-response-soft-1-goal-carry-half} and \cardid{tpl-chain-response-soft-1-goal-carry-p25}.
+Table~\ref{tab:res-box} names each setup after the share of falls that the next move can pick up. The 100\% setup is \card{tpl-chain-response-1-goal-carry}. The other three are tasks outside the 60 with the same text, \cardid{tpl-chain-response-1-goal-carry-p75}, \cardid{tpl-chain-response-1-goal-carry-half} and \cardid{tpl-chain-response-1-goal-carry-p25}. In them, the box lands where the next move can pick it up in 75\%, 50\% or 25\% of the falls, and where it cannot in the others. The soft tasks are \cardid{tpl-chain-response-soft-1-goal-carry} and its copies \cardid{tpl-chain-response-soft-1-goal-carry-p75}, \cardid{tpl-chain-response-soft-1-goal-carry-half} and \cardid{tpl-chain-response-soft-1-goal-carry-p25}.
 
 The two scripted agents that check the shares are the task's solving plan, which waits for each fall in the start corner, and a plan that takes the shortest route to the exit and picks the box up whenever it lies on the floor.
 
@@ -3339,11 +3345,11 @@ Figure~\ref{fig:res-armfm-paper} gives each method's judged success on the six t
 \begin{figure}[!htb]
 \centering
 \input{images/results/fig-res-armfm-paper.tex}
-\caption[Judged success on the paper's MiniGrid tasks]{FARM matches or exceeds ARM-FM on \env{DoorKey} and \env{UnlockToUnlock}, and training with no RM fails the three tasks trained for 5M steps. Each bar is a method's mean judged success over three runs, each dot one run, and the whisker the 95\% Student $t$ interval. On \env{DoorKey} 16$\times$16 fixed, a light bar is the share of runs judged successful, with its count above it and its 95\% Wilson interval as a dashed whisker.}
+\caption[Judged success on the paper's MiniGrid tasks]{FARM matches or exceeds ARM-FM on \env{DoorKey} and \env{UnlockToUnlock}, and training with no RM fails the three tasks trained for 5M steps. Each bar is a method's mean judged success over three runs, each dot one run, and the whisker the 95\% Student $t$ interval. On \env{DoorKey} 16$\times$16 fixed, a light bar is the share of runs judged successful, with its count above it and its 95\% confidence interval as a dashed whisker.}
 \label{fig:res-armfm-paper}
 \end{figure}
 
-On the three tasks trained for 5M steps, FARM matches or exceeds ARM-FM, and the intervals of the two are apart only on \env{UnlockToUnlock}, by 0.005. On \env{DoorKey} 16$\times$16 fixed, the first three runs gave FARM 2 successes and ARM-FM 3. With five more runs each, both succeed in 6 of 8 (75\%, 95\% Wilson interval 41\% to 93\%).
+On the three tasks trained for 5M steps, FARM matches or exceeds ARM-FM, and the intervals of the two are apart only on \env{UnlockToUnlock}, by 0.005. On \env{DoorKey} 16$\times$16 fixed, the first three runs gave FARM 2 successes and ARM-FM 3. With five more runs each, both succeed in 6 of 8 (75\%, 95\% confidence interval 41\% to 93\%).
 
 \begin{figure}[!htb]
 \centering
@@ -3467,7 +3473,7 @@ Table~\ref{tab:app-res-shop-tasks} marks what each method learns on the six shop
 \label{tab:app-res-shop-tasks}
 \end{table}
 
-Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serves an order (95\% Wilson interval 0\% to 8\%). Of these agents, 12 are judged only on tasks with no serving rule. The environment itself allows serving, since the scripted plan serves 6.24 to 7.24 orders per episode on the four tasks with a serving rule.
+Of the 42 trained agents, 33 of them FARM's and 9 trained with no RM, none serves an order (95\% confidence interval 0\% to 8\%). Of these agents, 12 are judged only on tasks with no serving rule. The environment itself allows serving, since the scripted plan serves 6.24 to 7.24 orders per episode on the four tasks with a serving rule.
 
 \begin{table}[H]
 \centering
