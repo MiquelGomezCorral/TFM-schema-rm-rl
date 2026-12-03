@@ -1,6 +1,7 @@
 """How often the very next move can pick a fallen box up, per service-room world (2026-11-22).
 
-Run from a checkout that has ``fall_turn: "half"`` (commit 507886e or later):
+Run from a checkout that has ``fall_turn: "half"`` (commit 507886e or later); the worlds
+``three_quarters`` and ``quarter`` (the 75% and 25% setups) need commit e2e0545c or later:
 
     env -C <checkout> PYTHONPATH=app <RM_RL_env>/bin/python <this file> --out <dir>
 
