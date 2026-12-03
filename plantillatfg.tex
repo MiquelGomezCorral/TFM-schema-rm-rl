@@ -1064,12 +1064,13 @@ Appendix~\ref{app:running} draws the intersections of the \runex{sequence} and o
 
 \section{Step 3 · RM refinement}
 \label{sec:refinement}
-The final stage of the compiler is FARM's main contribution, because it transforms the intersection automaton into a reliable RM (Figure~\ref{fig:refinement}). This stage consists of three steps and takes as input two outputs of Step~2: the intersection automaton and the DFAs of the individual clauses.
+The final stage of the compiler is FARM's main contribution, because it transforms the intersection automaton into a reliable RM (Figure~\ref{fig:refinement}). The three steps are:
+
 
 \begin{enumerate}
-    \item The first part, the \textbf{outcome marking}, determines when an episode terminates. Each state of the intersection automaton records the progress of every clause, and we mark a state as \textbf{done} if all clauses are satisfied, and as \textbf{failed} if at least one clause is \textit{Violated}. Both outcomes terminate the episode.
-    \item With the states settled, the \textbf{reward assignment} (Section~\ref{sec:reward-assignment}) sets the \textbf{reward of every edge}. The assignment follows three main rules: a step that brings the task closer to being done gets a positive reward, and one that walks away from it a penalisation; no reward loops to avoid agents cheating; and a chain of inequalities that makes the agent prefer finishing the task over leaving it unfinished and over breaking it.
-    \item With the rewards set, the \textbf{RM simplification} (Section~\ref{sec:rm-simplification}) \textbf{merges the states that do not need to be kept apart}: those that behave the same from the point of view of the agent. Thus we can merge them without changing the behaviour of the agent, making the RM smaller.
+    \item \textbf{Outcome marking}: Each intersection-automaton state records the status of every clause. A state is marked \textbf{done} when all clauses are satisfied and \textbf{failed} when at least one clause has become permanently violated; either outcome terminates the episode.
+    \item \textbf{Reward assignment:} FARM assigns a reward to each edge of the RM. Progress toward completion earns positive reward, regression is penalized, reward loops are prevented, and the reward ordering makes completion preferable both to abandoning the task and to violating it.
+    \item \textbf{RM simplification}: States that are indistinguishable from the agent’s perspective, for example, same relevant progress, same future rewards, and same effect on behavior, are merged. This reduces the RM’s size without changing the induced reward behavior.
 \end{enumerate}
 
 \begin{figure}[H]
@@ -1102,6 +1103,23 @@ The final stage of the compiler is FARM's main contribution, because it transfor
 FL-AT also sets the rewards of the intersection and marks its final states, but FARM replaces both. FARM needs rewards that pay for each step of progress, never pay for going round a loop and price a broken hard rule apart from a broken preference, and it needs final states that only the hard clauses decide. FL-AT's rewards give none of these, and Appendix~\ref{app:flat-discard} shows why on the \runex{careful key}.
 
 Thus, FARM takes the states and edges of the intersection, sets the final states from the hard clauses and the reward of every edge, and simplifies it a bit by removing some unnecessary states.
+
+\textcolor{red}{yo quitaría esta subsección, o sea, pondría el texto pero no como una subsección. Y el texto que pondría te lo pongo a continuación. COMPRUEBA QUE ESTÉ BIEN.}
+
+===============================
+
+
+Originally, FL-AT already creates an RM from the intersection automaton. It combines the DFA(s) returned by MONA with the user-provided rewards to make an RM: it assigns rewards to its edges and marks its final/accepting states. FARM keeps the structural automaton — the states and edges of the intersection automaton— but discards FL-AT’s reward assignment and final-state marking. The new RM built by FARM considers:
+
+\begin{itemize}
+\item Final states determined only by hard clauses: a state is \textbf{done} only when every hard requirement is satisfied; it is \textbf{failed} when a hard requirement has been irreversibly violated.
+
+\item Rewards designed for RL: progress earns positive reward, regression is penalised, loops yield no reward, and violating a hard rule is priced differently from merely failing to satisfy a preference.
+
+\item A preference ordering: finishing the task is better than leaving it unfinished, which in turn is better than breaking it.
+\end{itemize}
+
+===========================
 
 \subsection{Outcome marking}
 \label{sec:final-well}
