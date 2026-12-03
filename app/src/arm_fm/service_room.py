@@ -19,10 +19,12 @@ cannot put the box down before that fall, and the fall turns the agent to face t
   to have it on its right, one turn short of the pickup. So about half the falls allow a next-move
   pickup wherever the agent stands; a rule tied to the landing side does not, since walls send
   blocked sides to the front (in the start corner, three draws in four land in front).
+- ``"three_quarters"`` and ``"quarter"``: as ``"half"``, but a draw of their own turns the agent to
+  face the box after three falls in four, or after one fall in four.
 
-These draws come after every other draw of the seed, and only off ``"face"``, so the four values
-play the same schedule, ``"none"``, ``"side"`` and ``"half"`` the same landing sides, and ``"face"``
-the episodes it always played.
+These draws come after every other draw of the seed, and only off ``"face"``, so every value
+plays the same schedule, every value but ``"face"`` the same landing sides, and ``"face"`` the
+episodes it always played.
 
 The rules (schedule, step order, reward) are in ``environment.md`` and the code-side facts in
 ``environment-code.md``, both in ``experiments/benchmark/envs/service-room/``
@@ -58,7 +60,9 @@ EXIT_POS = (6, 6)
 SILENT_COLOR, RINGING_COLOR, BOX_COLOR = "blue", "red", "purple"
 REQUIREMENTS = ("siren_silent", "holding_box")
 IGNORABLE = ("siren", "box_fall")
-FALL_TURNS = ("face", "none", "side", "half")
+FALL_TURNS = ("face", "none", "side", "half", "three_quarters", "quarter")
+# How often the fall turns the agent to face the box, for the values that draw it.
+FACE_ODDS = {"three_quarters": 0.75, "quarter": 0.25}
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))  # right, down, left, up
 
 
@@ -194,6 +198,9 @@ class ServiceRoomEnv(MiniGridEnv):
         # After every other draw and only off "face", so the default stream never moves.
         if self.fall_turn != "face":
             self._fall_draws = [(int(rng.integers(4)), int(rng.integers(2))) for _ in fall_delays]
+        # After the draws above and only for these values, so no other value's stream moves.
+        if self.fall_turn in FACE_ODDS:
+            self._face_draws = [float(rng.random()) for _ in fall_delays]
 
         rings = [first_ring, second_ring] if has_second_ring else [first_ring]
         falls = fall_delays[: 2 if has_second_fall else 1]
@@ -265,6 +272,7 @@ class ServiceRoomEnv(MiniGridEnv):
 
     def _fall(self) -> None:
         counts = self.event_counts["fall"]
+        fall_index = counts["fired"] + counts["skipped"]
         first_side, back_turn = self._fall_draw()
         landing = self._landing_cell(first_side) if self.carrying is not None else None
         if landing is None:
@@ -276,6 +284,9 @@ class ServiceRoomEnv(MiniGridEnv):
         box_dir = DIRECTIONS.index(offset)
         if self.fall_turn == "half":  # the behind-turn draw is the coin: face it, or one turn short
             self.agent_dir = box_dir if back_turn == 0 else (box_dir - 1) % 4
+        elif self.fall_turn in FACE_ODDS:  # as "half", with its own draw and odds
+            faces_box = self._face_draws[fall_index] < FACE_ODDS[self.fall_turn]
+            self.agent_dir = box_dir if faces_box else (box_dir - 1) % 4
         elif self.fall_turn == "side" and (box_dir - self.agent_dir) % 4 == 2:
             self.agent_dir = (self.agent_dir + (1, 3)[back_turn]) % 4  # behind: right or left
         elif self.fall_turn == "side" or (self.fall_turn == "face" and self.face_fallen):

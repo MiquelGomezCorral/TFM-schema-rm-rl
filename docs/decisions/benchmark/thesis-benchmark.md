@@ -278,6 +278,16 @@ thing whichever arm produced it.
   bundle of their own: `bundle_of` makes `run-suite` train them on that card's machine (FARM:
   3 seeds, 1.5M steps, `box-carry/runs-fall-turn.yaml`), and `generate-suite` skips them. A
   box-rule break after such a fall is the world's, not the machine's.
+  Since 2026-12-03 (user) the thesis tells the fall worlds as four setups named by the share of
+  falls that the next move can pick up: `face` 100%, `three_quarters` 75%, `half` 50% and `quarter`
+  25%. `side` and `none` did not give 75% and 25% (walls redirect the box), so `fall_turn` gained
+  `three_quarters` and `quarter`: as `half`, with a draw of their own that turns the agent to face
+  the box after three falls in four or one in four (reset seeds 0 to 999, solving policy and exit
+  walker: 75% and 74%, 27% and 26%; the older values play the same episodes as before). Copies
+  `-p75` and `-p25` of the hard card and of its soft twin `tpl-chain-response-soft-1-goal-carry`
+  (the same task worded "try to", `ChainResponse(box_fell, holding_box)` soft) train on the base
+  cards' machines through `bundle_of`: the hard ones on FARM, ARM-FM and no-RM, the soft ones on
+  FARM and ARM-FM (3 seeds, 1.5M steps); the hard cards' no-RM agents are judged by the soft rule.
 - **Forced cards.** Seed-1 judging with the empty-pass check showed two trained cards whose rule never
   triggered, so doing nothing passed: `tpl-response-1-nogoal` (`Response(blocker_moved, has_door_key)`,
   no-RM judged 1.00, non-empty 0.00) and `tpl-responded-existence-1-nogoal`
@@ -656,3 +666,9 @@ and a restart is easier to trust.
   that ARM-FM cannot express tasks without a goal. There is no rerun and no prompt change; the trial fix on branch
   `feat/armfm-finals` is not merged. 2026-11-24: for the same reason the ARM-FM baseline on the shop ladder side
   cards is dropped (user decision); those cards count as ARM-FM not built.
+- 2026-12-03: Fall worlds named by their pick-up odds (user). The old 75% and 25% setups (`side`, `none`)
+  did not give those shares, so `fall_turn` gained `three_quarters` and `quarter` (a draw of their own, odds
+  0.75 and 0.25; 75% and 74%, 27% and 26% of falls pick-up-able next move, solving policy and exit walker, reset
+  seeds 0 to 999), and box-carry the cards `tpl-chain-response-1-goal-carry-p75` and `-p25` and
+  `tpl-chain-response-soft-1-goal-carry-p75` and `-p25` (see Box-carry cards). The older values play the same
+  episodes as before (13200 shared episodes compared, 0 changed).
