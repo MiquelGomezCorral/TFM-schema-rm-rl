@@ -2467,24 +2467,24 @@ The shop thus shows that, when a task asks for several things at once, an agent 
 
 The main objective of this thesis is to enable the fully automated generation of Reward Machines (RMs) from tasks specified in plain language, so that RL agents can learn to accomplish those tasks. FARM, the framework developed for this purpose, fulfils this objective by transforming such tasks into reliable RMs.
 
-FARM successfully generated 265 of the 266 requested RMs, none of which required manual editing. Moreover, agents learned to accomplish most of the tasks for which they were trained using these RMs. This chapter summarises the method's achievements and identifies the remaining open questions.
+FARM generated 265 of the 266 requested RMs, none of which required manual editing. Moreover, agents learned most of the tasks for which they were trained using these RMs. This chapter summarises the method's achievements and the open issues.
 
 \section{What FARM achieves}
 \label{sec:conc-achieved}
 The results are organised into six points, concerning the generated RMs, the reinforcement-learning agents trained with them, and the language models that generate the RMs.
 
 \begin{itemize}
-    \item \textbf{RMs with guarantees and no human expert.} Because of the way the RM is compiled, the resulting RMs come with guarantees: they do not introduce requirements beyond those stated in the clauses, and they contain no rewarding loops, among other properties.
+    \item \textbf{RMs with guarantees and no human expert.} Because of how the RM is compiled, the RMs come with guarantees, among other properties: they do not introduce requirements beyond those stated in the clauses, and contain no rewarding loops.
 
-    \item \textbf{A structure that is easy to follow.} Every clause is drawn from a fixed catalogue, with a well-defined meaning and a predetermined reward. A small set of rules then determines every reward in the resulting RM. Consequently, one can trace the meaning of each RM state and explain why each transition yields its particular reward.
+    \item \textbf{A structure that is easy to follow.} Every clause is drawn from a fixed catalogue, with a well-defined meaning and a predetermined reward. A small set of rules then determines every reward in the resulting RM. Consequently, one can trace the meaning of each RM state and explain why each transition yields its reward.
 
-    \item \textbf{Rules and preferences in one task.} Planning has long distinguished between requirements that must hold and those that are merely preferred. FARM preserves this distinction in RMs. A task may combine a goal, an ordering over steps, hard rules, and soft preferences; it may also have no explicit goal. This distinction is preserved both during RM generation, where such tasks are compiled into appropriate RMs, and during training, where agents learn tasks consisting solely of preferences. When a hard rule is present, they prioritise satisfying that rule and can ignore the preferences.
+    \item \textbf{Rules and preferences in one task.} Planning has long distinguished between requirements that must hold and those that are merely preferred. FARM preserves this distinction in RMs. A task may combine a goal, an ordering over steps, hard rules, and soft preferences; it may also have no explicit goal. This distinction is preserved both during RM generation, where such tasks are compiled into RMs, and during training, where agents learn tasks consisting solely of preferences. When a hard rule is present, they prioritise that rule and can ignore the preferences.
 
     \item \textbf{The same RM regardless of how the task is expressed.} Rephrasing a task has little effect on the resulting RM. The Generator can select only from a fixed catalogue of clauses, and the same clauses always yield the same RM across runs. Methods that allow a language model to write the RM freely do not provide this guarantee.
 
     \item \textbf{Better RMs than ARM-FM.} We rebuilt ARM-FM and asked it for the same 266 RMs, with the same language models. It generated just over half of them, and some of those have rewarding loops. In training, agents also tend to learn more tasks with FARM's RMs than with ARM-FM's or with no RM.
 
-    \item \textbf{Not tied to a single language model.} FARM works with two inexpensive language models, and several other models also perform well, including an open-weight model that runs on a single GPU. Users can therefore choose the model that best suits their needs.
+    \item \textbf{Not tied to a single language model.} FARM works with two inexpensive models, and several others also perform well, including an open-weight model that runs on a single GPU. Users can therefore choose the model that best suits them.
 
 Two factors help a model perform well. The first is reasoning: in general, the more a model reasons before answering, the more RMs it generates correctly. The second is a simpler task. The Generator selects only from a fixed catalogue of clauses, while the Critic receives facts already computed by the compiler, facts that it would otherwise have to derive itself and might miss.
 \end{itemize}
@@ -2493,28 +2493,27 @@ Two factors help a model perform well. The first is reasoning: in general, the m
 \label{sec:conc-open}
 FARM also inherits limits from the three things it works with: the language that states the task, the RMs themselves and the environment where the agent learns.
 
+\noindent \textbf{From language.}
 \begin{itemize}
-    \item \textbf{From language.}
-    \begin{itemize}
-        \item Everyday language is \textbf{ambiguous}, and reading the task is the one step left to a language model. Where a sentence reads in two ways the Generator takes one of them, and it can still misread a task.
-        \item The RM also rewards what the task says and nothing more, so a step that the environment needs and the task does not name gets no reward. This is the likely reason why, on some such tasks, FARM's agents fail to learn where those of ARM-FM, whose RMs follow the environment step by step, do learn.
-        \item Tasks therefore have to be written \textbf{with some care}, and a guide to task wording gives the readings found and how to write each one, so that stating a task still needs no knowledge of RL.
-    \end{itemize}
-    \item \textbf{From RMs.}
-    \begin{itemize}
-
-\item An RM determines whether each part of a task has been satisfied or violated. It is not intended for tasks that require maximising or minimising a quantity, nor for tasks involving \textit{unbounded counting}. This thesis operates within this scope.
-\item In addition, FARM's RMs introduce a scalability issue: their size grows with the number of clauses, and the largest RMs become difficult to read. Consequently, even LLMs cannot be guaranteed to read and verify them reliably.
-    \end{itemize}
-    \item \textbf{From environments.} A right RM is not always enough for an agent to learn the task.
-    \begin{itemize}
-        \item When the environment frequently makes a \textbf{hard rule infeasible}, agents trained with an RM learn to avoid attempting it and solve the task less often than agents trained without an RM. When the same rule is instead stated as a preference, agents learn it in every run.
-
-        \item Some environments are also \textbf{too complex} to be solved by reward alone. In the shop, where a long task involves several simultaneous events, agents reach the same level of performance whether they are trained with a correct RM or without one, and no method learns the entire task. A curriculum enables agents to progress further, but not to completion. Therefore, additional techniques may be required alongside the RM, and even these may not suffice.
-    \end{itemize}
+    \item Everyday language is \textbf{ambiguous}, and reading the task is the one step left to a language model. Where a sentence reads in two ways the Generator takes one of them, and it can still misread a task.
+    \item The RM also rewards what the task says and nothing more, so a step that the environment needs and the task does not name gets no reward. This is the likely reason why, on some such tasks, FARM's agents fail to learn where those of ARM-FM, whose RMs follow the environment step by step, do learn.
+    \item Tasks therefore have to be written \textbf{with some care}, and a guide to task wording gives the readings found and how to write each one, so that stating a task still needs no knowledge of RL.
 \end{itemize}
 
-FARM thus turns a task stated in plain language into an RM that faithfully encodes the meaning of its clauses, without requiring an expert in between. The remaining limitations lie primarily in the RM formalism, the wording of the task, and the environment. Chapter~\ref{chap:future-work} outlines the scope of this study and the directions that could mitigate some of these limitations.
+\noindent \textbf{From RMs.}
+\begin{itemize}
+    \item An RM determines whether each part of a task has been satisfied or violated. It is not intended for tasks that require maximising or minimising a quantity, nor for tasks involving \textit{unbounded counting}. This thesis operates within this scope.
+    \item FARM's RMs also have a scalability issue: their size grows with the number of clauses, and the largest are hard to read and verify, even for LLMs.
+\end{itemize}
+
+\noindent \textbf{From environments.} A right RM is not always enough for an agent to learn the task.
+\begin{itemize}
+    \item When the environment frequently makes a \textbf{hard rule infeasible}, agents trained with an RM learn to avoid attempting it and solve the task less often than agents trained without an RM. When the same rule is instead stated as a preference, agents learn it in every run.
+
+    \item Some environments are also \textbf{too complex} to be solved by reward alone. In the shop, where a long task involves several simultaneous events, agents reach the same level with a correct RM or without one, and no method learns the entire task. A curriculum takes them further, but not to completion. Therefore, additional techniques may be required alongside the RM, and even these may not suffice.
+\end{itemize}
+
+FARM thus turns a task stated in plain language into an RM that faithfully encodes the meaning of its clauses, without requiring an expert in between. The remaining limitations lie primarily in the RM formalism, the wording of the task, and the environment.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %                                 FUTURE WORK                                 %
