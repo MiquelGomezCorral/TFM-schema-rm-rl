@@ -374,12 +374,13 @@ def fig_thinking(rows, labels):
             f"mark options={{fill={colour}, draw=white, line width=0.4pt}}}}",
             f"\\addlegendentry{{{name}}}",
         ]
+    runs = rows[0]["runs"]  # the same for every row; the y axis counts right RMs out of them
     frontier = sorted((r for r in rows if not r["beaten"]), key=lambda r: r["median_s"])
-    points = [(r["median_s"], 100 * r["right"] / r["runs"]) for r in frontier]
+    points = [(r["median_s"], r["right"]) for r in frontier]
     body.append(line(points, "black!35, line width=0.4pt"))
     for row in rows:
-        x, y = row["median_s"], 100 * row["right"] / row["runs"]
-        low, high = 100 * row["low"], 100 * row["high"]
+        x, y = row["median_s"], row["right"]
+        low, high = runs * row["low"], runs * row["high"]
         colour = row["colour"]
         whisker = f"{colour}, line width=0.6pt"
         if row["beaten"]:
@@ -402,13 +403,12 @@ def fig_thinking(rows, labels):
             ),
         ]
     xmin, xmax = 0.87 * min(r["median_s"] for r in rows), 1.15 * max(r["median_s"] for r in rows)
-    ymin = 100 * min(r["low"] for r in rows) - 2.5
-    yticks = ",".join(str(v) for v in range(5 * ceil(ymin / 5), 101, 5))
+    ymin = runs * (min(r["low"] for r in rows) - 0.025)
+    yticks = ",".join(str(v) for v in [*range(10 * ceil(ymin / 10), runs - 5, 10), runs])
     options = (
         f"height=8cm, xmode=log, log ticks with fixed point, xmin={xmin:.2f}, xmax={xmax:.2f}, "
-        f"ymin={ymin:.1f}, ymax=104, xtick={{4,10,20,50,100}}, ytick={{{yticks}}}, "
-        "yticklabel={\\pgfmathprintnumber{\\tick}\\%}, "
-        "xlabel={median seconds per run}, ylabel={share of right RMs, of 138 runs (95\\% confidence interval)}, "
+        f"ymin={ymin:.1f}, ymax={1.04 * runs:.1f}, xtick={{4,10,20,50,100}}, ytick={{{yticks}}}, "
+        f"xlabel={{median seconds per run}}, ylabel={{right RMs, of {runs} runs (95\\% confidence interval)}}, "
         "ymajorgrids, xmajorgrids, major grid style={black!12}, "
         "legend style={at={(0.5,1.04)}, anchor=south, legend columns=3}"
     )
@@ -426,7 +426,7 @@ LEVEL_MARK = {
 }
 LEVEL_STEP = 0.17  # column widths between two neighbouring levels of one model
 GPU_GB = (12, 48)  # the memory of the GPUs the models ran on: one desktop GPU, one cluster GPU
-OPEN_YMAX = 112  # room above 100% for the labels of the spans
+OPEN_HEADROOM = 1.12  # the y axis ends this far above every run right, for the labels of the spans
 GREY = "black!55"
 
 
@@ -448,6 +448,8 @@ def fig_open_models(rows):
     """
     weights = {r["model"]: r["weights"] for r in rows}
     levels = list(LEVEL_MARK)
+    runs = rows[0]["runs"]  # the same for every row; the y axis counts right RMs out of them
+    ymax = OPEN_HEADROOM * runs
     body = [
         "\\addlegendimage{empty legend}",
         "\\addlegendentry{thinking level:}",
@@ -465,12 +467,12 @@ def fig_open_models(rows):
     names = [f"fits one {gb} GB GPU" for gb in GPU_GB]
     names.append("needs two\\\\GPUs")  # a one-column span, so two lines
     for cut in cuts:
-        body.append(line([(cut + 0.5, 0), (cut + 0.5, OPEN_YMAX)], "black!45, line width=0.4pt"))
+        body.append(line([(cut + 0.5, 0), (cut + 0.5, ymax)], "black!45, line width=0.4pt"))
     for first, last, text in zip(edges[:-1], edges[1:], names, strict=True):
         body.append(
             node(
                 (first + last + 1) / 2,
-                OPEN_YMAX - 1,
+                ymax - 0.01 * runs,
                 text,
                 "anchor=north, align=center, text=black!60, font=\\scriptsize, inner sep=1pt",
             )
@@ -484,12 +486,12 @@ def fig_open_models(rows):
 
     # the grey joins come first, so every marker and whisker is drawn over them
     for model in weights:
-        points = [(level_x(r), 100 * r["right"] / r["runs"]) for r in rows if r["model"] == model]
+        points = [(level_x(r), r["right"]) for r in rows if r["model"] == model]
         if len(points) > 1:
             body.append(line(points, "black!35, line width=0.4pt"))
     for row in rows:
         x = level_x(row)
-        y, low, high = 100 * row["right"] / row["runs"], 100 * row["low"], 100 * row["high"]
+        y, low, high = row["right"], runs * row["low"], runs * row["high"]
         colour = row["colour"]
         mark, turn = LEVEL_MARK[row["level"]]
         whisker = f"{colour}, line width=0.6pt"
@@ -502,13 +504,13 @@ def fig_open_models(rows):
             f"coordinates {{({x:.3f},{y:.3f})}};",
         ]
     ticks = ",".join(f"{{{name_and_size(m)}\\\\{w:.1f} GiB}}" for m, w in weights.items())
+    yticks = ",".join(str(v) for v in [*range(0, runs - 10, 20), runs])
     options = (
-        f"height=7.5cm, xmin=0.5, xmax={len(weights) + 0.5}, ymin=0, ymax={OPEN_YMAX}, "
+        f"height=7.5cm, xmin=0.5, xmax={len(weights) + 0.5}, ymin=0, ymax={ymax:.1f}, "
         f"xtick={{1,...,{len(weights)}}}, xticklabels={{{ticks}}}, "
-        "xticklabel style={align=center, font=\\scriptsize}, ytick={0,10,...,100}, "
-        "yticklabel={\\pgfmathprintnumber{\\tick}\\%}, "
+        f"xticklabel style={{align=center, font=\\scriptsize}}, ytick={{{yticks}}}, "
         "xlabel={models, ordered by the size of their weights}, "
-        "ylabel={share of right RMs, of 138 runs (95\\% confidence interval)}, "
+        f"ylabel={{right RMs, of {runs} runs (95\\% confidence interval)}}, "
         "ymajorgrids, major grid style={black!12}, "
         # the legend is as wide as the picture, so it is centred on that, not on the plot
         "legend style={at={(0.5,1.04)}, anchor=south, xshift=-0.75cm, legend columns=8}"
