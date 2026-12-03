@@ -1,0 +1,6 @@
+- Was: Appendix C.9, "State descriptions" (Implementation details). It left the thesis on 2026-12-03; the numbers of sections, tables and figures below are those of the thesis as it stood that day.
+- Where its data, scripts and pages live: The tagger prompts are `reward-machine-tagger.system.md`, `reward-machine-tagger.user.md` and `reward-machine-tagger-critic-info.user.md` in [`app/src/prompts/compiler-rm/`](../../../app/src/prompts/compiler-rm/). Each bundle keeps its descriptions in `state_descriptions.json` (for example [`base-doorkey`](../../../experiments/benchmark/base/bundles/farm/base-doorkey/state_descriptions.json)). Evidence entries: [`docs/paper/keyed-state-texts/`](../keyed-state-texts/) and [`docs/paper/state-embedding-similarity/`](../state-embedding-similarity/).
+
+# State descriptions
+
+A LARM, the output of ARM-FM, is an RM with the code of its labelling functions and a description of each state (Section 2.1.2). FARM builds these two parts the way ARM-FM does. After the RM is built, a **tagger** writes one description per state. It sends the states in batches of twenty, with up to three requests per batch. At a later commit than the final run's, it also sees the information that the Critic received (Section C.12).
