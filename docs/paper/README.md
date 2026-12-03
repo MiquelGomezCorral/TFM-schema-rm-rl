@@ -1498,29 +1498,37 @@ PYTHONPATH=app:.git/agent-memory/artifacts/final-results python -W ignore
 docs/paper/clause-choice/check/learning_by_level.py`, then `build_page.py` and `fill.py` as above. Code: the runs'
 commits above; recount on main `7a005656`.
 
-### How often the next move can pick up a fallen box (`fall-rate/`), 2026-11-22
+### How often the next move can pick up a fallen box (`fall-rate/`), 2026-11-22, updated 2026-12-03
 
 **What it shows.** The box-carry rule "whenever the box falls, pick it up on your very next move" can only be met when
 the box lands right in front of the agent, and each fall world decides that differently. Two scripted agents, the
-solving plan and a walker, on reset seeds 0-999: face 100% for both; side 100% and 77.4% [75.1%, 79.5%]; none 71.1%
-[68.8%, 73.4%] and 41.1% [38.5%, 43.7%]; half, added on 2026-11-22, 51.6% [49.1%, 54.2%] and 52.7% [50.0%, 55.3%], the
-only world near one in two for both. The intended 25% and 75% of none and side hold only on open floor: in the start
-corner, walls send three landings in four to the front. The rule first asked for (turn only for a box at the right) was
+solving plan and a walker, on reset seeds 0-999 (95% confidence intervals in brackets): face 100% for both; side 100%
+and 77.4% [75.1%, 79.5%]; none 71.1% [68.8%, 73.4%] and 41.1% [38.5%, 43.7%]; half, added on 2026-11-22, 51.6% [49.1%,
+54.2%] and 52.7% [50.0%, 55.3%], the only older world near one in two for both; and, added on 2026-12-03, the 75% setup
+(`three_quarters`) 74.9% [72.6%, 77.0%] standing still and 74.5% [72.1%, 76.7%] walking, and the 25% setup (`quarter`)
+26.7% [24.5%, 29.0%] and 26.4% [24.1%, 28.8%]. Both agents get within two points of 75% and of 25% there; no older
+world does. The intended 25% and 75% of none and side hold only on open floor: in the start corner, walls send three
+landings in four to the front. The 75% and 25% setups therefore got worlds of their own, built to hold their shares in
+the start corner too. The rule first asked for (turn only for a box at the right) was
 rejected at 93.9% and 75.4%. In the earlier training series (3 seeds), every arm solved face on 3 of 3 seeds; FARM
 solved side 3 of 3 and none 0 of 3, where its agent drops the box after the first fall and walks out for the safe +1.
-The page shows the rates as bars with 95% Wilson intervals (z = 1.96, as in the source), the full table, the task with
-its LTLf, the FARM and ARM-FM machines as live graphs with RM text, and the runs.
+The page, built on 2026-11-22, shows the six older worlds only: the rates as bars with 95% confidence intervals (z =
+1.96, as in the source), the full table, the task with its LTLf, the FARM and ARM-FM machines as live graphs with RM
+text, and the runs. The two new worlds are in `evidence/` and not yet on the page.
 
 **Evidence.** `evidence/table.md`, `falls.json`, `digests.json`: the rates, every fall (step, agent cell, direction,
-what lies in front) and one digest per episode. `evidence/before-029d82c/`: the same three files on the code before the
+what lies in front) and one digest per episode, for the six worlds of 2026-11-22 and the two added on 2026-12-03
+(17,600 episodes). `evidence/before-029d82c/`: the same three files on the code before the
 half rule. `evidence/judge/`: the 15 judge files of the earlier series. `evidence/fall-half.md`: the source note. Rerun
-on main `881b22d`: the same table byte for byte and the same digest on all 13,200 episodes; against `029d82c`, 0 of
-11,000 shared episodes changed; half has the draws, first landing cell and step of none and side on 1000 of 1000
-seeds.
+on commit `539ee950` (the service room is unchanged since `e2e0545c`): `fall_half_rates.py` gives the three files byte
+for byte. The 13,200 episodes of the six older worlds keep their digest (0 changed), and against `029d82c` 0 of 11,000
+shared episodes changed. Half has the draws, first landing cell and step of none and side on 1000 of 1000 seeds; the
+two new worlds have a draw of their own.
 
 **Gaps.** The rates come from scripted agents; a trained agent can stand elsewhere and see other rates on none and
 side. The half-world trainings and the ARM-FM and no-RM runs on side and none finished on 2026-11-22 after these
-sources and are not here; the Test 2 count owns them.
+sources and are not here; the Test 2 count owns them. The trained runs of the 75% and 25% setups are in
+`box-fall-odds/`, not here.
 
 **Files.** `index.html` (built from `data.json`; open it from disk), `plots/pickable-falls.svg` and
 `pickable-falls-dark.svg`, `graphs/` (2 machines as `.rm`, SVG and live HTML), `evidence/`, `check/`
@@ -1532,9 +1540,12 @@ docs/paper/fall-rate/check/compare_digests.py docs/paper/fall-rate/evidence/befo
 docs/paper/fall-rate/evidence/digests.json`; `PYTHONPATH=app python -W ignore
 docs/paper/fall-rate/check/same_landing.py`; `python docs/paper/fall-rate/check/missed_falls.py
 docs/paper/fall-rate/evidence/falls.json templates walk`. The page: `PYTHONPATH=app python -W ignore
-docs/paper/fall-rate/check/build_page.py`, then the artifacts skill's `fill.py`.
+docs/paper/fall-rate/check/build_page.py`, then the artifacts skill's `fill.py`. The two new worlds need commit
+`e2e0545c` or later. `build_page.py` has not been updated for them: on the refreshed `evidence/table.md` it stops at
+its check of the six worlds, so the page still shows six.
 
-**Code.** Half rule `507886e`, merged as `e37dff9`; the before-code `029d82c`; reruns and page on main `881b22d`.
+**Code.** Half rule `507886e`, merged as `e37dff9`; the 75% and 25% worlds `e2e0545c`; the before-code `029d82c`;
+reruns and page on main `881b22d`; evidence refreshed on `539ee950`.
 
 ### Generation rounds and paying loops (`reward-loops-and-rounds/`), 2026-11-22
 
@@ -2020,6 +2031,15 @@ preview.tex`.
 
 ### Shop: slips turned on later (`shop-curriculum/`), 2026-11-23
 
+**Correction, 2026-12-03.** The 6 of 6 below (slips turned on later in the 8x8 shop) is the first series, of
+2026-11-23, and it is not what the thesis reports. The retrain of 2026-11-28 (run folders
+`outputs/runs/bench__shop-curriculum-p1__*`, 12 judged runs, run code `06502805`) passes 2 of 12, both with the slips
+held back: 1 of 3 runs on delivering and 1 of 3 on taking orders and delivering. The other 10 runs serve no order in
+their 100 judged episodes. The two runs that pass pick up every fall on the very next move (829 of 829 and 725 of
+725). The thesis keeps the retrain: each task passes in 1 of 3 runs, so holding the slips back does not get FARM to
+learn either task in the 8x8 shop. Why the two series differ is not settled. The page and the text below still show
+the first series; cite the retrain.
+
 **What it shows.** The same FARM machine never serves in the 8x8 shop (0 of 3 training runs per card), and learns it
 (3 of 3) when a run starts with no food slips and turns them on once the training episodes average 10 served per
 episode over the last 100. Rung 1 `shop-ladder-deliver`: 3 of 3 [44%, 100%], 18.7 served per test episode; rung 3
@@ -2323,3 +2343,11 @@ FARM trained the two soft-only lane tasks (`tpl-absence-soft-1-nogoal`, `tpl-not
 ### Shop, two jobs at once: FARM against no RM (`shop-two-jobs/`), 2026-11-27
 
 Four shop tasks, each a serving job (deliver, or order, cook and deliver) plus one hard part (food falls, or the siren rings), at four shop sizes (3x3, 5x5, 7x7, grown): 16 cards, 3 runs each, trained with FARM's RM and with no RM on the environment's own reward, same PPO preset and 5M steps. FARM learns 8 of 16 cards (95% Wilson 28.0-72.0%) and no RM 6 (18.5-61.4%); runs passing 21 of 48 (30.7-57.7%) against 15 of 48 (19.9-45.3%); 3 cards are learned by FARM only and 1 by no RM only (McNemar exact p = 0.625), so the difference is small and the intervals overlap. On deliver + siren no RM serves 21.66 orders per episode at 3x3 (FARM 19.78 to 21.31), yet 11 of its 12 runs never press the switch in any of their 100 judged episodes; the environment's own fines for it average -0.075 to -1.48 per episode against +19.33 to +21.66 for serving. The page shows the 16 cards by method and, for each task, its natural-language text, LTL clauses and FARM's RM as the interactive `render-rm --html` graph with an "RM text" fold-out. Runs and RM bundles from commit `48484e55`. See `shop-two-jobs/README.md`; rerun (no model call, no training; the first four steps need `outputs/runs/`): `check/count_farm.py`, `check/count_no_rm.py`, `check/collect.py`, `check/traces.py`, `check/render_graphs.py` (`PYTHONPATH=app`), then `check/build.py`.
+
+### Zombie lanes with cacti (`lanes-cacti/`), 2026-12-03
+
+The last lanes version of the thesis ("Cacti that stun"): a cactus stuns the agent that steps on it for 2 steps, and a zombie through the top lane ends the episode. FARM against training with no RM, two tasks (only the top lane; the top lane and the others), boards 9x9, 9x7 and 9x5, 3 runs each, recounted from 54 judged runs. Training with no RM learns both tasks on all three boards. FARM learns the task with only the top lane on all three, and the task with the soft rules only on 9x5 (9x9: 0.0%, 1.0%, 0.0% judged success), so here training with no RM does better than FARM. Without the early end, 1 of the 9 no-RM runs passes. On 9x5 no cactus is trampled in 81.7% of FARM's judged episodes on the soft rules, 75.3% on the top lane only and 16.3% of no RM's. Every number the thesis gives for these runs matches (Table `tab:res-lanes-distance` block C, the "Cacti that stun" paragraph and the appendix). Not read here: the breach-penalty groups and FARM with the kill reward. See `lanes-cacti/README.md`; rerun: `check/lanes_cacti.py` (tables from `evidence/` alone) or `check/lanes_cacti.py collect` (rebuilds `evidence/` from `outputs/runs/`).
+
+### Falling box: how often the rule can be met (`box-fall-odds/`), 2026-12-03
+
+The falling box in the setups where 100%, 75%, 50% or 25% of the falls can be picked up on the next move, hard and soft rule, FARM, ARM-FM and training with no RM, 3 runs each, with each run's 100 judged episodes replayed. Hard rule, a run passing at 80% of the episodes in which it meets no fall that it cannot pick up: FARM learns 100% and 75%, ARM-FM down to 50%, training with no RM all four. Soft rule: all three learn every setup. Counted over the episodes whose first fall can be picked up (70, 53, 29 of 100), all learn 75% and none learns 50% or 25%. After a miss with the hard rule, FARM picks the box up again in 88 of 462 episodes and carries it out in none, ARM-FM in 51 of 528 and none, training with no RM in all 529. FARM's failing runs leave the box: its RM pays +12 for the exit with the box, +1 without it and -10 for a miss. The two older tasks of the 60 are replayed too: against the most a run solves on `-noturn` (78 episodes) no method learns it, so the count of the 60 does not change. The check reproduces every box number of the thesis (Section `sec:res-box`, appendix `app:res-boxcarry`). See `box-fall-odds/README.md`; rerun: `check/box_fall_odds.py` (reads only `evidence/`, exits 1 on any difference).
