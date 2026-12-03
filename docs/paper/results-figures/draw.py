@@ -261,7 +261,7 @@ def fig_learned(rows, groups, names):
         "height=7cm, xmin=0.45, xmax=5.55, ymin=0, ymax=116, "
         f"xtick={{1,2,3,4,5}}, xticklabels={{{labels}}}, xticklabel style={{align=center}}, xtick style={{draw=none}}, "
         "ytick={0,20,40,60,80,100}, yticklabel={\\pgfmathprintnumber{\\tick}\\%}, "
-        "ylabel={tasks learned (95\\% Wilson interval)}, ymajorgrids, major grid style={black!12}, "
+        "ylabel={tasks learned (95\\% confidence interval)}, ymajorgrids, major grid style={black!12}, "
         "legend style={at={(0.5,1.04)}, anchor=south, legend columns=3}"
     )
     return picture(options, body, left=1.9)
@@ -408,7 +408,7 @@ def fig_thinking(rows, labels):
         f"height=8cm, xmode=log, log ticks with fixed point, xmin={xmin:.2f}, xmax={xmax:.2f}, "
         f"ymin={ymin:.1f}, ymax=104, xtick={{4,10,20,50,100}}, ytick={{{yticks}}}, "
         "yticklabel={\\pgfmathprintnumber{\\tick}\\%}, "
-        "xlabel={median seconds to generate one RM}, ylabel={share of right RMs, of 138 runs (95\\% Wilson interval)}, "
+        "xlabel={median seconds per run}, ylabel={share of right RMs, of 138 runs (95\\% confidence interval)}, "
         "ymajorgrids, xmajorgrids, major grid style={black!12}, "
         "legend style={at={(0.5,1.04)}, anchor=south, legend columns=3}"
     )
@@ -501,14 +501,14 @@ def fig_open_models(rows):
             f"color={colour}, mark options={{{turn}fill={colour}, draw=white, line width=0.4pt}}] "
             f"coordinates {{({x:.3f},{y:.3f})}};",
         ]
-    ticks = ",".join(f"{{{name_and_size(m)}\\\\{w:.1f} GB}}" for m, w in weights.items())
+    ticks = ",".join(f"{{{name_and_size(m)}\\\\{w:.1f} GiB}}" for m, w in weights.items())
     options = (
         f"height=7.5cm, xmin=0.5, xmax={len(weights) + 0.5}, ymin=0, ymax={OPEN_YMAX}, "
         f"xtick={{1,...,{len(weights)}}}, xticklabels={{{ticks}}}, "
         "xticklabel style={align=center, font=\\scriptsize}, ytick={0,10,...,100}, "
         "yticklabel={\\pgfmathprintnumber{\\tick}\\%}, "
-        "xlabel={models, ordered by the memory of their weights}, "
-        "ylabel={share of right RMs, of 138 runs (95\\% Wilson interval)}, "
+        "xlabel={models, ordered by the size of their weights}, "
+        "ylabel={share of right RMs, of 138 runs (95\\% confidence interval)}, "
         "ymajorgrids, major grid style={black!12}, "
         # the legend is as wide as the picture, so it is centred on that, not on the plot
         "legend style={at={(0.5,1.04)}, anchor=south, xshift=-0.75cm, legend columns=8}"
