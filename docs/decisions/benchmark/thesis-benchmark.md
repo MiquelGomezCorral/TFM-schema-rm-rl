@@ -672,3 +672,11 @@ and a restart is easier to trust.
   seeds 0 to 999), and box-carry the cards `tpl-chain-response-1-goal-carry-p75` and `-p25` and
   `tpl-chain-response-soft-1-goal-carry-p75` and `-p25` (see Box-carry cards). The older values play the same
   episodes as before (13200 shared episodes compared, 0 changed).
+- 2026-12-03: How "learned" is counted where the box rule cannot always be met (user). In the 75%, 50% and 25%
+  setups with the hard rule, a run passes when it solves at least 80% of the episodes in which it meets no fall
+  that it cannot pick up, and a card is learned when 2 of 3 runs pass (user: "if the total number of times an
+  agent can pick up the box is X, you do 80% of X, not 80% of all the cases"). These cards stay outside the 60.
+  No experiment is rerun for a new bar: what it gives is worked out from the stored runs. The 60 keep the usual
+  bar; for `tpl-chain-response-1-goal-carry-noturn`, a bar on the most a run solves there (78 of 100 judged
+  episodes, so 63) is met by one ARM-FM run only, so the card stays not learned for every method. Evidence:
+  `docs/paper/box-fall-odds/`.
